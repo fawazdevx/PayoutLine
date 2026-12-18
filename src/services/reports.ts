@@ -62,8 +62,8 @@ async function incidentReport(ctx: ServiceContext, id: string) {
       heading: "Hypotheses (not conclusions)",
       statements: inc.hypotheses.flatMap((h) => [
         interp(`${h.status === "hypothesis" ? "Hypothesis" : h.status === "confirmed" ? `Confirmed by ${h.decidedBy}` : `Rejected by ${h.decidedBy}`} — ${h.title} (${h.strength}, score ${h.score}: ${h.scoreBreakdown.map((b) => `${b.factor} ${b.points > 0 ? "+" : ""}${b.points}`).join(", ")}).`, [h.id]),
-        ...h.supporting.map((o) => ({ ...fact(`Supports: ${o.text}`, o.recordIds), kind: o.kind === "interpretation" ? ("interpretation" as const) : ("fact" as const) })),
-        ...h.contradicting.map((o) => ({ ...fact(`Contradicts: ${o.text}`, o.recordIds), kind: o.kind === "interpretation" ? ("interpretation" as const) : ("fact" as const) })),
+        ...h.supporting.map((o) => observation("Supports", o, inc.id)),
+        ...h.contradicting.map((o) => observation("Contradicts", o, inc.id)),
         ...h.missingEvidence.map((m) => interp(`Would confirm or refute: ${m}`)),
       ]),
     },
@@ -131,9 +131,15 @@ async function operationsReport(ctx: ServiceContext) {
       { heading: "Payments", statements: cc.totals.byState.filter((s) => s.count).map((s) => calc(`${s.count} ${s.state.replace(/_/g, " ")}: ${s.amounts.map((a) => format(fromJSON(a))).join(" · ")}.`, [])) },
       { heading: "Incidents", statements: cc.incidents.length ? cc.incidents.map((i) => interp(`${i.severity.toUpperCase()} ${i.title} — ${i.status}; leading hypothesis: ${i.leadingHypothesis ? `${i.leadingHypothesis.title} (${i.leadingHypothesis.strength}, not confirmed unless stated)` : "none"}.`, [i.id])) : [calc("No incident cohorts detected.", [])] },
       { heading: "Reconciliation", statements: [calc(`${cc.findings.open} open findings: ${Object.entries(cc.findings.bySeverity).filter(([, n]) => n).map(([s, n]) => `${n} ${s}`).join(", ") || "none"}.`, [])] },
-      { heading: "Data freshness", statements: [fact(`Latest event received ${cc.freshness.latestEventIngestedAt ?? "never"}; analysis clock ${cc.asOf}${cc.demoClock ? " (pinned demo clock)" : ""}.`, [])] },
+      { heading: "Data freshness", statements: [calc(`Latest event received ${cc.freshness.latestEventIngestedAt ?? "never"}; analysis clock ${cc.asOf}${cc.demoClock ? " (pinned demo clock)" : ""}.`, [])] },
     ],
   };
+}
+
+/** A hypothesis observation in a report. One citing records is a fact; a statistic computed over the cohort cites the incident and is a calculation; a judgement stays an interpretation. */
+function observation(label: string, o: { kind: "fact" | "interpretation"; text: string; recordIds: string[] }, incidentId: string) {
+  if (o.kind === "interpretation") return interp(`${label}: ${o.text}`, o.recordIds);
+  return o.recordIds.length ? fact(`${label}: ${o.text}`, o.recordIds) : calc(`${label}: ${o.text}`, [incidentId]);
 }
 
 export async function generateReport(ctx: ServiceContext, type: ReportType, scope?: string): Promise<InvestigationReport> {
