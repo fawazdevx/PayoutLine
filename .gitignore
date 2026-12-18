@@ -5,3 +5,4 @@ static/app/dist/
 !.env.example
 *.log
 .forge/
+.local/

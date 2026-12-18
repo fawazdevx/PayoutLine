@@ -17,6 +17,11 @@ export function sqliteExecutor(db: Database): SqlExecutor {
 
 export function createSqliteRepository(path = ":memory:"): SqlRepository {
   const db = new Database(path);
+  if (path !== ":memory:") {
+    // Local harness only: WAL with normal sync keeps a seed from fsyncing every row.
+    db.run("PRAGMA journal_mode = WAL");
+    db.run("PRAGMA synchronous = NORMAL");
+  }
   for (const m of migrations("sqlite")) db.run(m.sql);
   return new SqlRepository(sqliteExecutor(db), "sqlite");
 }
