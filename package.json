@@ -11,7 +11,7 @@
     "test": "bun test",
     "build": "cd static/app && bun run build",
     "dev": "bun scripts/dev-server.ts",
-    "verify": "bun run typecheck && bun run lint && bun test && bun run build && bun scripts/check-docs.ts"
+    "verify": "bun run typecheck && bun run lint && bun test && bun run build && bun scripts/check-docs.ts && bun scripts/check-manifest.ts"
   },
   "dependencies": {
     "@forge/api": "8.6.1",

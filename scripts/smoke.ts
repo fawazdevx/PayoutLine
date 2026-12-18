@@ -40,3 +40,4 @@ await check("create Jira issue without a site → result says not_configured", "
 await check("invalid input rejected", "searchPayments", { limit: 99999 }, false);
 console.log(`\n${failed ? `${failed} failed` : "all passed"} · ${cc?.totals?.payments} payments, ${findings?.total} open findings, ${incidents?.length} incidents`);
 process.exit(failed ? 1 : 0);
+export {};
