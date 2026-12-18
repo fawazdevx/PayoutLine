@@ -12,6 +12,10 @@ import { migrations } from "../src/storage/schema";
 import { makeCtx } from "./ctx";
 
 const deps = { secrets: new MemorySecretStore() };
+const draftIdFor = async (ctx: ReturnType<typeof makeCtx>, id?: string) => {
+  const r = await invoke("draftIssue", { targetType: "incident", targetId: id }, ctx, deps);
+  return r.ok ? (r.data as { draftId: string }).draftId : "";
+};
 
 describe("audit (ISC-40)", () => {
   test("every write operation appends an audit event naming the actor", async () => {
@@ -20,6 +24,7 @@ describe("audit (ISC-40)", () => {
     const inc = (await ctx.repo.listIncidents(ctx.workspaceId))[0];
     const f = (await ctx.repo.queryFindings(ctx.workspaceId, { limit: 1 })).items[0];
     const writes: Array<[string, Record<string, unknown>, string]> = [
+      ["createJiraIssue", { targetType: "incident", targetId: inc?.id, projectKey: "OPS", confirmed: true, draftId: await draftIdFor(ctx, inc?.id) }, "jira.issue_create_failed"],
       ["rerunReconciliation", {}, "reconciliation.run"],
       ["setIncidentStatus", { id: inc?.id, status: "investigating" }, "incident.status_changed"],
       ["decideHypothesis", { incidentId: inc?.id, hypothesisId: inc?.hypotheses[0]?.id, status: "rejected" }, "hypothesis.decided"],
@@ -27,7 +32,6 @@ describe("audit (ISC-40)", () => {
       ["updateSettings", { maskCustomerData: true }, "settings.updated"],
       ["rotateWebhookSecret", {}, "webhook.secret_rotated"],
       ["generateReport", { type: "operations" }, "report.generated"],
-      ["createJiraIssue", { targetType: "incident", targetId: inc?.id, projectKey: "OPS", confirmed: true }, "jira.issue_create_failed"],
       ["resetDemo", { reseed: false }, "demo.reset"],
     ];
     for (const [name, payload, action] of writes) {
@@ -99,7 +103,12 @@ describe("raw records and demo reset (ISC-9, ISC-61)", () => {
 
   test("demo reset removes demo records and keeps real ones", async () => {
     const ctx = makeCtx({ isSiteAdmin: true, repo: new MemoryRepository() });
-    await executeImport(ctx, { fileName: "real.csv", content: "event_id,payment_id,provider,stage,status,occurred_at,amount,currency\nr1,REAL-1,Provider X,funding,succeeded,2026-12-17T10:00:00Z,5.00,USD", kind: "provider_events", sourceName: "Real" });
+    await executeImport(ctx, {
+      fileName: "real.csv",
+      content: "event_id,payment_id,provider,stage,status,occurred_at,amount,currency\nr1,REAL-1,Provider X,funding,succeeded,2026-12-17T10:00:00Z,5.00,USD",
+      kind: "provider_events",
+      sourceName: "Real",
+    });
     await seedDemo(ctx);
     const r = await invoke("resetDemo", { reseed: false }, ctx, deps);
     expect(r.ok).toBe(true);

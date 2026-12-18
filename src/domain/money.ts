@@ -133,9 +133,7 @@ export function fromDecimalString(s: string, currency: string): Money {
   if (frac.length > spec.exponent) {
     const extra = frac.slice(spec.exponent);
     if (/[^0]/.test(extra)) {
-      throw new MoneyError(
-        `Amount "${s}" has more precision than ${spec.code} allows (${spec.exponent} decimals)`,
-      );
+      throw new MoneyError(`Amount "${s}" has more precision than ${spec.code} allows (${spec.exponent} decimals)`);
     }
     frac = frac.slice(0, spec.exponent);
   }

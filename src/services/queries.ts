@@ -1,12 +1,13 @@
 import { format, fromJSON, MoneyBag, type MoneyJSON } from "../domain/money";
-import { type ExposureCategory, type Payment, PAYMENT_STATES, PROBLEM_STATES, type PaymentState, SEVERITY_RANK, type Severity } from "../domain/types";
+import { type ExposureCategory, PAYMENT_STATES, type Payment, type PaymentState, PROBLEM_STATES, SEVERITY_RANK, type Severity } from "../domain/types";
 import { categoryTotals, computeExposure, EXPOSURE_LABEL } from "../engine/exposure";
 import { incidentGraph, paymentGraph } from "../engine/graph";
+import { hypothesisStatusText, leadingHypothesis } from "../engine/incidents/hypotheses";
 import { RULES } from "../engine/reconciliation";
 import { maskWallet } from "../security/masking";
 import { untrusted } from "../security/untrusted";
 import type { FindingQuery, PaymentQuery, PaymentSummary } from "../storage/repository";
-import { getSettings, roleOf, type ServiceContext, ServiceError } from "./context";
+import { allFindings, getSettings, roleOf, type ServiceContext, ServiceError } from "./context";
 import { analysisClock, LAST_REBUILD_KEY, type RebuildSummary } from "./pipeline";
 
 const bagToList = (bag: MoneyBag): Array<MoneyJSON & { count: number }> => bag.toJSON();
@@ -65,7 +66,7 @@ export async function commandCenter(ctx: ServiceContext) {
     analysisClock(ctx),
     lastRebuild(ctx),
   ]);
-  const findings = (await ctx.repo.queryFindings(ws, { limit: 500 })).items;
+  const findings = await allFindings(ctx);
   const openFindings = findings.filter((f) => f.status === "open");
 
   const states = Object.fromEntries(PAYMENT_STATES.map((s) => [s, { count: 0, amounts: new MoneyBag() }])) as Record<PaymentState, { count: number; amounts: MoneyBag }>;
@@ -108,11 +109,24 @@ export async function commandCenter(ctx: ServiceContext) {
       volume: bagToList(payments.reduce((bag, p) => (p.originalAmount ? bag.add(fromJSON(p.originalAmount)) : bag), new MoneyBag())),
     },
     exposure: { categories, trace: exposure.trace.slice(0, 40) },
-    findings: { open: openFindings.length, bySeverity: severity, byRule: RULES.map((r) => ({ ruleId: r.id, title: r.name, open: openFindings.filter((f) => f.ruleId === r.id).length })).filter((r) => r.open > 0) },
+    findings: {
+      open: openFindings.length,
+      bySeverity: severity,
+      byRule: RULES.map((r) => ({ ruleId: r.id, title: r.name, open: openFindings.filter((f) => f.ruleId === r.id).length })).filter((r) => r.open > 0),
+    },
     incidents: incidents
       .slice()
       .sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || (a.onsetAt < b.onsetAt ? 1 : -1))
-      .map((i) => ({ id: i.id, title: i.title, severity: i.severity, status: i.status, payments: i.paymentIds.length, onsetAt: i.onsetAt, leadingHypothesis: i.hypotheses[0] ? { title: i.hypotheses[0].title, strength: i.hypotheses[0].strength, status: i.hypotheses[0].status } : undefined, exposure: i.exposure.lines.filter((l) => l.category !== "potential_duplicate").map((l) => ({ category: l.category, amount: l.amount, currency: l.currency })) })),
+      .map((i) => ({
+        id: i.id,
+        title: i.title,
+        severity: i.severity,
+        status: i.status,
+        payments: i.paymentIds.length,
+        onsetAt: i.onsetAt,
+        leadingHypothesis: ((l) => (l ? { title: l.title, strength: l.strength, status: l.status, decidedBy: l.decidedBy } : undefined))(leadingHypothesis(i.hypotheses)),
+        exposure: i.exposure.lines.filter((l) => l.category !== "potential_duplicate").map((l) => ({ category: l.category, amount: l.amount, currency: l.currency })),
+      })),
     providers: reliability(payments, (p) => p.provider),
     corridors: reliability(payments, (p) => p.corridor),
     series: [...hours.values()].sort((a, b) => (a.hour < b.hour ? -1 : 1)),
@@ -146,7 +160,10 @@ export async function paymentDetail(ctx: ServiceContext, id: string) {
   const p = await ctx.repo.getPayment(ws, id);
   if (!p) throw new ServiceError("not_found", `No payment ${id} in this workspace`);
   const [canonical, findings, incidents, links, settings, role, ledgerAll, changes] = await Promise.all([
-    ctx.repo.getCanonicalEvents(ws, p.events.map((e) => e.eventId)),
+    ctx.repo.getCanonicalEvents(
+      ws,
+      p.events.map((e) => e.eventId),
+    ),
     ctx.repo.queryFindings(ws, { paymentId: id, limit: 100 }),
     ctx.repo.listIncidents(ws),
     ctx.repo.listLinks(ws, { targetId: id }),
@@ -157,7 +174,10 @@ export async function paymentDetail(ctx: ServiceContext, id: string) {
   ]);
   const refs = new Set([...p.refs.paymentIds, ...p.refs.ledgerRefs, p.id]);
   const ledger = ledgerAll.filter((l) => refs.has(l.paymentRef)).sort((a, b) => (a.postedAt < b.postedAt ? -1 : 1));
-  const raws = await ctx.repo.getRawEvents(ws, canonical.map((c) => c.rawEventId));
+  const raws = await ctx.repo.getRawEvents(
+    ws,
+    canonical.map((c) => c.rawEventId),
+  );
   const rawById = new Map(raws.map((r) => [r.id, r]));
   const byId = new Map(canonical.map((c) => [c.id, c]));
   const ledgerBag = new MoneyBag();
@@ -202,11 +222,24 @@ export async function incidentDetail(ctx: ServiceContext, id: string) {
   const ws = ctx.workspaceId;
   const inc = await ctx.repo.getIncident(ws, id);
   if (!inc) throw new ServiceError("not_found", `No incident ${id} in this workspace`);
-  const [payments, changes, links, decisions] = await Promise.all([ctx.repo.getPayments(ws, inc.paymentIds), ctx.repo.listChanges(ws), ctx.repo.listLinks(ws, { targetId: id }), ctx.repo.listDecisions(ws)]);
+  const [payments, changes, links, decisions] = await Promise.all([
+    ctx.repo.getPayments(ws, inc.paymentIds),
+    ctx.repo.listChanges(ws),
+    ctx.repo.listLinks(ws, { targetId: id }),
+    ctx.repo.listDecisions(ws),
+  ]);
   const related = new Set(inc.hypotheses.flatMap((h) => h.relatedChangeIds));
   return {
     incident: inc,
-    payments: payments.map((p) => ({ id: p.id, state: p.state, provider: p.provider, corridor: p.corridor, amount: p.originalAmount, lastEventAt: p.lastEventAt, webhookProcessor: p.attributes.webhookProcessor })),
+    payments: payments.map((p) => ({
+      id: p.id,
+      state: p.state,
+      provider: p.provider,
+      corridor: p.corridor,
+      amount: p.originalAmount,
+      lastEventAt: p.lastEventAt,
+      webhookProcessor: p.attributes.webhookProcessor,
+    })),
     changes: changes.filter((c) => related.has(c.id)).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1)),
     links,
     decisions: decisions.filter((d) => d.targetId === id || inc.hypotheses.some((h) => h.id === d.targetId)),

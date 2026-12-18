@@ -16,7 +16,10 @@ const mapping = z
   .object({
     fields: z.record(z.string().max(100), z.string().max(200)),
     amountUnit: z.enum(["major", "minor"]),
-    assumeOffset: z.string().regex(/^[+-]\d{2}:\d{2}$|^Z$/).optional(),
+    assumeOffset: z
+      .string()
+      .regex(/^[+-]\d{2}:\d{2}$|^Z$/)
+      .optional(),
     defaultProvider: z.string().max(100).optional(),
     defaultRoute: z.string().max(50).optional(),
   })
@@ -44,7 +47,10 @@ export const HANDLERS: Record<string, Handler> = {
       currency: z.string().max(10).optional(),
       network: z.string().max(100).optional(),
       corridor: z.string().max(50).optional(),
-      states: z.array(z.enum(["completed", "in_flight", "stuck", "failed", "partially_completed", "reversed", "returned", "unverified"])).max(8).optional(),
+      states: z
+        .array(z.enum(["completed", "in_flight", "stuck", "failed", "partially_completed", "reversed", "returned", "unverified"]))
+        .max(8)
+        .optional(),
       incidentId: z.string().max(200).optional(),
       jiraKey: z.string().max(40).optional(),
       from: z.string().max(40).optional(),
@@ -73,8 +79,12 @@ export const HANDLERS: Record<string, Handler> = {
   rerunReconciliation: h(none, (ctx) => rerunReconciliation(ctx)),
   listIncidents: h(none, (ctx) => listIncidents(ctx)),
   incidentDetail: h(z.object({ id }), (ctx, i) => incidentDetail(ctx, i.id)),
-  setIncidentStatus: h(z.object({ id, status: z.enum(["open", "investigating", "mitigated", "resolved"]), note: z.string().max(2000).optional() }), (ctx, i) => setIncidentStatus(ctx, i.id, i.status, i.note)),
-  decideHypothesis: h(z.object({ incidentId: id, hypothesisId: id, status: z.enum(["hypothesis", "confirmed", "rejected"]), note: z.string().max(2000).optional() }), (ctx, i) => decideHypothesis(ctx, i.incidentId, i.hypothesisId, i.status, i.note)),
+  setIncidentStatus: h(z.object({ id, status: z.enum(["open", "investigating", "mitigated", "resolved"]), note: z.string().max(2000).optional() }), (ctx, i) =>
+    setIncidentStatus(ctx, i.id, i.status, i.note),
+  ),
+  decideHypothesis: h(z.object({ incidentId: id, hypothesisId: id, status: z.enum(["hypothesis", "confirmed", "rejected"]), note: z.string().max(2000).optional() }), (ctx, i) =>
+    decideHypothesis(ctx, i.incidentId, i.hypothesisId, i.status, i.note),
+  ),
   operationalContext: h(z.object({ id }), (ctx, i) => operationalContext(ctx, i.id)),
   graph: h(z.object({ kind: z.enum(["payment", "incident"]), id }), (ctx, i) => graphFor(ctx, i.kind, i.id)),
   previewImport: h(z.object({ ...file, sourceName: z.string().max(120).optional(), mapping }), (ctx, i) => previewImport(ctx, i)),
@@ -83,14 +93,30 @@ export const HANDLERS: Record<string, Handler> = {
   importHistory: h(none, (ctx) => importHistory(ctx)),
   rebuild: h(none, async (ctx) => {
     const { requireRole } = await import("../services/context");
+    const { audit } = await import("../services/context");
     await requireRole(ctx, "analyst");
-    return rebuild(ctx, { reason: "manual", triggeredBy: ctx.accountId });
+    const summary = await rebuild(ctx, { reason: "manual", triggeredBy: ctx.accountId });
+    await audit(ctx, "analysis.rebuilt", "workspace", ctx.workspaceId, { runId: summary.runId, payments: summary.payments, findings: summary.findings, incidents: summary.incidents });
+    return summary;
   }),
-  generateReport: h(z.object({ type: z.enum(["payment", "incident", "reconciliation", "provider", "exposure", "operations"]), scope: z.string().max(200).optional() }), (ctx, i) => generateReport(ctx, i.type, i.scope)),
+  generateReport: h(z.object({ type: z.enum(["payment", "incident", "reconciliation", "provider", "exposure", "operations"]), scope: z.string().max(200).optional() }), (ctx, i) =>
+    generateReport(ctx, i.type, i.scope),
+  ),
   getReport: h(z.object({ id, as: z.enum(["json", "markdown", "csv"]).optional() }), (ctx, i) => getReport(ctx, i.id, i.as)),
   listReports: h(none, (ctx) => listReports(ctx)),
   draftIssue: h(z.object({ targetType: z.enum(["payment", "incident"]), targetId: id }), (ctx, i) => draftIssue(ctx, i.targetType, i.targetId)),
-  createJiraIssue: h(z.object({ targetType: z.enum(["payment", "incident"]), targetId: id, projectKey: z.string().max(20), issueType: z.string().max(60).optional(), summary: z.string().max(250).optional(), confirmed: z.boolean() }), (ctx, i) => createJiraIssue(ctx, i)),
+  createJiraIssue: h(
+    z.object({
+      targetType: z.enum(["payment", "incident"]),
+      targetId: id,
+      projectKey: z.string().max(20),
+      issueType: z.string().max(60).optional(),
+      summary: z.string().max(250).optional(),
+      draftId: z.string().max(80),
+      confirmed: z.boolean(),
+    }),
+    (ctx, i) => createJiraIssue(ctx, i),
+  ),
   linkJiraIssue: h(z.object({ targetType: z.enum(["payment", "incident"]), targetId: id, jiraKey: z.string().max(40) }), (ctx, i) => linkJiraIssue(ctx, i.targetType, i.targetId, i.jiraKey)),
   listJiraProjects: h(none, (ctx) => listJiraProjects(ctx)),
   auditTrail: h(z.object({ limit: z.number().int().min(1).max(1000).optional() }), (ctx, i) => auditTrail(ctx, i.limit)),
@@ -129,7 +155,8 @@ export async function invoke(name: string, payload: unknown, ctx: ServiceContext
   const handler = HANDLERS[name];
   if (!handler) return { ok: false, error: { code: "not_found", message: `Unknown operation ${name}` } };
   const parsed = handler.schema.safeParse(payload ?? {});
-  if (!parsed.success) return { ok: false, error: { code: "invalid", message: "Invalid input", issues: parsed.error.issues.slice(0, 10).map((i) => ({ path: i.path.join("."), message: i.message })) } };
+  if (!parsed.success)
+    return { ok: false, error: { code: "invalid", message: "Invalid input", issues: parsed.error.issues.slice(0, 10).map((i) => ({ path: i.path.join("."), message: i.message })) } };
   try {
     return { ok: true, data: await handler.run(ctx, parsed.data, deps) };
   } catch (e) {

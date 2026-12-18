@@ -17,7 +17,12 @@ export interface ImportRequest {
 
 type AnyRecord = CanonicalEvent | LedgerEntry | EngineeringChange;
 
-function normalizeRow(kind: DataSource["kind"], row: ParsedRow, mapping: FieldMapping, ctx: { workspaceId: string; sourceName: string; rawEventId: string; rawSha256: string; ingestedAt: string; demo: boolean }): NormalizeResult<AnyRecord> {
+function normalizeRow(
+  kind: DataSource["kind"],
+  row: ParsedRow,
+  mapping: FieldMapping,
+  ctx: { workspaceId: string; sourceName: string; rawEventId: string; rawSha256: string; ingestedAt: string; demo: boolean },
+): NormalizeResult<AnyRecord> {
   if (kind === "ledger") return normalizeLedgerEntry(row.row, row.values, mapping, ctx);
   if (kind === "engineering") return normalizeEngineeringChange(row.row, row.values, mapping, ctx);
   return normalizeProviderEvent(row.row, row.values, mapping, ctx);
@@ -50,7 +55,10 @@ export async function previewImport(ctx: ServiceContext, req: Omit<ImportRequest
   const now = ctx.now();
   const results = parsed.rows.map((row) => {
     const rawId = rawIdFor(ctx.workspaceId, sourceId, row.raw);
-    return { row: row.row, res: missing.length ? undefined : normalizeRow(req.kind, row, mapping, { workspaceId: ctx.workspaceId, sourceName, rawEventId: rawId, rawSha256: sha256(row.raw), ingestedAt: now, demo: false }) };
+    return {
+      row: row.row,
+      res: missing.length ? undefined : normalizeRow(req.kind, row, mapping, { workspaceId: ctx.workspaceId, sourceName, rawEventId: rawId, rawSha256: sha256(row.raw), ingestedAt: now, demo: false }),
+    };
   });
   const okIds = results.flatMap((r) => (r.res?.ok ? [r.res.value.id] : []));
   const existing = await existingIds(ctx, req.kind, okIds);
@@ -128,7 +136,19 @@ export async function executeImport(ctx: ServiceContext, req: ImportRequest, opt
     const rawId = rawIdFor(ctx.workspaceId, source.id, row.raw);
     const digest = sha256(row.raw);
     const res = normalizeRow(req.kind, row, mapping, { workspaceId: ctx.workspaceId, sourceName, rawEventId: rawId, rawSha256: digest, ingestedAt: demo ? rowIngestedAt(row, now) : now, demo });
-    raws.push({ id: rawId, workspaceId: ctx.workspaceId, sourceId: source.id, importJobId: jobId, format: parsed.format, payload: row.raw, fields: row.values, sha256: digest, receivedAt: now, accepted: res.ok, demo });
+    raws.push({
+      id: rawId,
+      workspaceId: ctx.workspaceId,
+      sourceId: source.id,
+      importJobId: jobId,
+      format: parsed.format,
+      payload: row.raw,
+      fields: row.values,
+      sha256: digest,
+      receivedAt: now,
+      accepted: res.ok,
+      demo,
+    });
     if (res.ok) {
       records.push(res.value);
       errors.push(...res.warnings);
@@ -195,7 +215,14 @@ export async function reprocessRaw(ctx: ServiceContext, jobId: string) {
   const mapping: FieldMapping = { ...job.mapping, kind: job.kind };
   const out: CanonicalEvent[] = [];
   for (const r of raws.filter((x) => x.fields)) {
-    const res = normalizeProviderEvent(0, r.fields ?? {}, mapping, { workspaceId: ctx.workspaceId, sourceName: source?.name ?? job.fileName, rawEventId: r.id, rawSha256: r.sha256, ingestedAt: r.receivedAt, demo: r.demo });
+    const res = normalizeProviderEvent(0, r.fields ?? {}, mapping, {
+      workspaceId: ctx.workspaceId,
+      sourceName: source?.name ?? job.fileName,
+      rawEventId: r.id,
+      rawSha256: r.sha256,
+      ingestedAt: r.receivedAt,
+      demo: r.demo,
+    });
     if (res.ok) out.push(res.value);
   }
   await ctx.repo.putCanonicalEvents(ctx.workspaceId, out);

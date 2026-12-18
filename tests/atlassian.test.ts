@@ -39,7 +39,9 @@ describe("Atlassian client states", () => {
         jira: async () => res(200, { id: "10001", key: "OPS-1", fields: {} }),
         teamworkGraph: async () => {
           calls++;
-          return calls === 1 ? res(200, { errors: [{ message: "Cannot query field 'url' on type ExternalCommit", extensions: { classification: "ValidationError" } }] }) : res(200, { data: { jiraWorkItemDevelopmentArtifacts: { edges: [{ node: { __typename: "ExternalPullRequest", id: "pr-1", title: "Fix" } }] } } });
+          return calls === 1
+            ? res(200, { errors: [{ message: "Cannot query field 'url' on type ExternalCommit", extensions: { classification: "ValidationError" } }] })
+            : res(200, { data: { jiraWorkItemDevelopmentArtifacts: { edges: [{ node: { __typename: "ExternalPullRequest", id: "pr-1", title: "Fix" } }] } } });
         },
       }),
     );
@@ -47,18 +49,22 @@ describe("Atlassian client states", () => {
     expect(calls).toBe(2);
     expect(r.status).toBe("ok");
     if (r.status === "ok") expect(r.data[0]).toMatchObject({ type: "pull_request", title: "Fix" });
-    const denied = new ForgeAtlassianClient(fetcher({ jira: async () => res(200, { id: "1", key: "OPS-1", fields: {} }), teamworkGraph: async () => res(200, { errors: [{ message: "Missing scope read:graph:issue:jira" }] }) }));
+    const denied = new ForgeAtlassianClient(
+      fetcher({ jira: async () => res(200, { id: "1", key: "OPS-1", fields: {} }), teamworkGraph: async () => res(200, { errors: [{ message: "Missing scope read:graph:issue:jira" }] }) }),
+    );
     expect((await denied.devArtifacts("OPS-1")).status).toBe("unauthorized");
   });
 
   test("invalid issue keys are refused before any request", async () => {
     let called = false;
-    const c = new ForgeAtlassianClient(fetcher({
+    const c = new ForgeAtlassianClient(
+      fetcher({
         jira: async () => {
           called = true;
           return res(200, {});
         },
-      }));
+      }),
+    );
     expect((await c.getIssue("ops-1/../../admin")).status).toBe("error");
     expect(called).toBe(false);
   });
@@ -68,7 +74,14 @@ describe("evidence graph", () => {
   test("payment graph: identifier links are verified, missing stages unresolved; incident→deploy only suggested", async () => {
     const ctx = makeCtx();
     await seedDemo(ctx, { skipRoleCheck: true });
-    const input = { payments: await ctx.repo.listAllPayments(ctx.workspaceId), findings: (await ctx.repo.queryFindings(ctx.workspaceId, { limit: 500 })).items, ledger: await ctx.repo.listLedgerEntries(ctx.workspaceId), changes: await ctx.repo.listChanges(ctx.workspaceId), incidents: await ctx.repo.listIncidents(ctx.workspaceId), links: [] };
+    const input = {
+      payments: await ctx.repo.listAllPayments(ctx.workspaceId),
+      findings: (await ctx.repo.queryFindings(ctx.workspaceId, { limit: 500 })).items,
+      ledger: await ctx.repo.listLedgerEntries(ctx.workspaceId),
+      changes: await ctx.repo.listChanges(ctx.workspaceId),
+      incidents: await ctx.repo.listIncidents(ctx.workspaceId),
+      links: [],
+    };
     const a = paymentGraph("PMT-1217-A001", input);
     expect(a.edges.some((e) => e.status === "unresolved" && e.target.includes("recipient_credit"))).toBe(true);
     expect(a.edges.filter((e) => e.relation === "evidenced_by").every((e) => e.status === "verified" && e.evidence.length > 0)).toBe(true);

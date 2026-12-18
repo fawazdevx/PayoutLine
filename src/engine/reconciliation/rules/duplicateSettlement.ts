@@ -1,4 +1,4 @@
-import { fromJSON, money, toDecimalString, toJSON } from "../../../domain/money";
+import { add, fromJSON, money, toDecimalString, toJSON } from "../../../domain/money";
 import type { Stage } from "../../../domain/types";
 import type { FindingDraft, ReconciliationRule } from "../rule";
 
@@ -22,21 +22,22 @@ export const duplicateSettlement: ReconciliationRule = {
       const ok = leg?.attempts.filter((a) => a.state === "succeeded") ?? [];
       if (ok.length < 2) continue;
       const evs = ok.flatMap((a) => a.eventIds);
-      const amounts = ok
-        .map((a) => payment.events.find((e) => a.eventIds.includes(e.eventId) && e.status === "succeeded" && e.amount)?.amount)
-        .filter((m) => m !== undefined);
-      const extra = amounts.slice(1);
-      const dupAmount = extra[0];
+      const amounts = ok.map((a) => payment.events.find((e) => a.eventIds.includes(e.eventId) && e.status === "succeeded" && e.amount)?.amount).filter((m) => m !== undefined);
+      // Every success after the first is money that may have left twice; sum them in the first one's currency.
+      const first = amounts[0];
+      const extra = amounts.slice(1).filter((m) => m.currency === first?.currency);
+      const dupAmount = extra.length ? toJSON(extra.map((m) => fromJSON(m)).reduce((a, b) => add(a, b))) : undefined;
       out.push({
         key: `stage:${stage}`,
         title: `${ok.length} successful ${stage.replace(/_/g, " ")} attempts`,
         severity: "critical",
         expected: "Exactly one successful settlement",
         observed: `${ok.length} successful attempts with references ${ok.map((a) => a.providerRef ?? "n/a").join(", ")}`,
-        difference: dupAmount ? `${toDecimalString(fromJSON(dupAmount))} ${dupAmount.currency} potentially settled twice` : `${ok.length - 1} extra settlement(s)`,
+        difference: dupAmount ? `${toDecimalString(fromJSON(dupAmount))} ${dupAmount.currency} potentially settled more than once (${ok.length} settlements)` : `${ok.length - 1} extra settlement(s)`,
         differenceAmount: dupAmount,
         sourceRecordIds: evs,
-        explanation: "Two attempts of the same settlement stage both reported success with different provider references or transaction hashes. Duplicate deliveries of one event are excluded before this check, so these are distinct settlements.",
+        explanation:
+          "Two attempts of the same settlement stage both reported success with different provider references or transaction hashes. Duplicate deliveries of one event are excluded before this check, so these are distinct settlements.",
       });
     }
     if (ledgerAvailable) {

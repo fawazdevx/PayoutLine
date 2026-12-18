@@ -1,16 +1,7 @@
-import { fromDecimalString, fromMinorString, isKnownAsset, type MoneyJSON, type MoneyError, parseRate, toJSON } from "../domain/money";
 import { deterministicId, pseudonymize, sha256, stableStringify } from "../domain/ids";
+import { fromDecimalString, fromMinorString, isKnownAsset, type MoneyError, type MoneyJSON, parseRate, toJSON } from "../domain/money";
 import { normalizeTimestamp, TimeError } from "../domain/time";
-import {
-  ALL_STAGES,
-  type CanonicalEvent,
-  type EngineeringChange,
-  type EventStatus,
-  type LedgerEntry,
-  ROUTES,
-  type RowError,
-  type Stage,
-} from "../domain/types";
+import { ALL_STAGES, type CanonicalEvent, type EngineeringChange, type EventStatus, type LedgerEntry, ROUTES, type RowError, type Stage } from "../domain/types";
 import type { FieldMapping } from "./mapping";
 
 /** Bumped whenever normalization rules change, so events can be re-normalized from raw. */
@@ -100,14 +91,7 @@ export interface NormalizeContext {
 
 export type NormalizeResult<T> = { ok: true; value: T; warnings: RowError[] } | { ok: false; errors: RowError[] };
 
-function readMoney(
-  row: number,
-  field: string,
-  amount: string | undefined,
-  currency: string | undefined,
-  unit: FieldMapping["amountUnit"],
-  errors: RowError[],
-): MoneyJSON | undefined {
+function readMoney(row: number, field: string, amount: string | undefined, currency: string | undefined, unit: FieldMapping["amountUnit"], errors: RowError[]): MoneyJSON | undefined {
   if (amount === undefined) return undefined;
   if (!currency) {
     errors.push({ row, field, code: "missing_currency", message: `${field} has no currency; an amount without its currency is not a valid monetary value` });
@@ -164,7 +148,9 @@ export function normalizeProviderEvent(row: number, values: Record<string, unkno
     }
   }
 
-  const stageRaw = get("stage")?.toLowerCase().replace(/[\s.-]+/g, "_");
+  const stageRaw = get("stage")
+    ?.toLowerCase()
+    .replace(/[\s.-]+/g, "_");
   let stage: Stage | undefined;
   if (!stageRaw) errors.push({ row, field: "stage", code: "missing_field", message: "stage is required" });
   else {
@@ -172,7 +158,9 @@ export function normalizeProviderEvent(row: number, values: Record<string, unkno
     if (!stage) errors.push({ row, field: "stage", code: "unknown_stage", message: `Unknown stage "${stageRaw}"` });
   }
 
-  const statusRaw = get("status")?.toLowerCase().replace(/[\s.-]+/g, "_");
+  const statusRaw = get("status")
+    ?.toLowerCase()
+    .replace(/[\s.-]+/g, "_");
   let status: EventStatus | undefined;
   if (!statusRaw) errors.push({ row, field: "status", code: "missing_field", message: "status is required" });
   else {
@@ -243,7 +231,14 @@ export function normalizeProviderEvent(row: number, values: Record<string, unkno
     fxRate,
     occurredAt,
     attempt,
-    errorCode: limit(get("errorCode"), 80),
+    // Error codes are identifiers: anything outside a code alphabet is folded, so free text cannot pose as a code.
+    errorCode:
+      limit(
+        get("errorCode")
+          ?.replace(/\s+/g, "_")
+          .replace(/[^A-Za-z0-9_.:/-]/g, ""),
+        80,
+      ) || undefined,
     errorMessage: limit(get("errorMessage"), 500),
     attributes: Object.fromEntries(
       Object.entries({
@@ -263,7 +258,7 @@ export function normalizeProviderEvent(row: number, values: Record<string, unkno
   };
 
   const event: CanonicalEvent = {
-    id: deterministicId("evt", ctx.workspaceId, ctx.sourceName, sourceEventId),
+    id: deterministicId("evt", ctx.workspaceId, ctx.sourceName, provider, sourceEventId),
     workspaceId: ctx.workspaceId,
     rawEventId: ctx.rawEventId,
     normalizationVersion: NORMALIZATION_VERSION,
@@ -281,7 +276,11 @@ export function normalizeLedgerEntry(row: number, values: Record<string, unknown
   const entryRef = limit(get("entryRef"), 128);
   const paymentRef = limit(get("paymentRef"), 128);
   const account = limit(get("account"), 80);
-  for (const [f, v] of [["entryRef", entryRef], ["paymentRef", paymentRef], ["account", account]] as const) {
+  for (const [f, v] of [
+    ["entryRef", entryRef],
+    ["paymentRef", paymentRef],
+    ["account", account],
+  ] as const) {
     if (!v) errors.push({ row, field: f, code: "missing_field", message: `${f} is required` });
   }
   const direction = get("direction")?.toLowerCase();
@@ -323,11 +322,14 @@ export function normalizeEngineeringChange(row: number, values: Record<string, u
   const errors: RowError[] = [];
   const get = (f: string) => pick(values, mapping, f);
   const changeId = limit(get("changeId"), 128);
-  const kind = get("kind")?.toLowerCase().replace(/[\s-]+/g, "_");
+  const kind = get("kind")
+    ?.toLowerCase()
+    .replace(/[\s-]+/g, "_");
   const service = limit(get("service"), 80);
   const title = limit(get("title"), 300);
   if (!changeId) errors.push({ row, field: "changeId", code: "missing_field", message: "changeId is required" });
-  if (!kind || !["deployment", "pull_request", "commit", "build"].includes(kind)) errors.push({ row, field: "kind", code: "invalid_kind", message: "kind must be deployment, pull_request, commit or build" });
+  if (!kind || !["deployment", "pull_request", "commit", "build"].includes(kind))
+    errors.push({ row, field: "kind", code: "invalid_kind", message: "kind must be deployment, pull_request, commit or build" });
   if (!service) errors.push({ row, field: "service", code: "missing_field", message: "service is required" });
   if (!title) errors.push({ row, field: "title", code: "missing_field", message: "title is required" });
   let occurredAt = "";

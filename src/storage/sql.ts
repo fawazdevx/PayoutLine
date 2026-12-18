@@ -15,17 +15,7 @@ import type {
   WorkspaceSettings,
 } from "../domain/types";
 import { SEVERITY_RANK } from "../domain/types";
-import {
-  clampPage,
-  type Decision,
-  type FindingQuery,
-  type Page,
-  type PaymentQuery,
-  type PaymentSummary,
-  type Repository,
-  searchText,
-  toSummary,
-} from "./repository";
+import { clampPage, type Decision, type FindingQuery, type Page, type PaymentQuery, type PaymentSummary, type Repository, searchText, toSummary } from "./repository";
 import { type Dialect, table } from "./schema";
 
 export type SqlParam = string | number | null;
@@ -174,7 +164,10 @@ export class SqlRepository implements Repository {
     for (const e of events) if (e.workspaceId !== ws) throw new Error("Workspace mismatch on canonical event");
     const versions = new Map<string, number>();
     for (const chunk of chunks(events.map((e) => e.id))) {
-      const rows = await this.db.query<{ id: string; normalization_version: number }>(`SELECT id, normalization_version FROM canonical_events WHERE workspace_id = ? AND id IN (${chunk.map(() => "?").join(", ")})`, [ws, ...chunk]);
+      const rows = await this.db.query<{ id: string; normalization_version: number }>(
+        `SELECT id, normalization_version FROM canonical_events WHERE workspace_id = ? AND id IN (${chunk.map(() => "?").join(", ")})`,
+        [ws, ...chunk],
+      );
       for (const r of rows) versions.set(r.id, Number(r.normalization_version));
     }
     const rows = events
@@ -293,7 +286,12 @@ export class SqlRepository implements Repository {
     }
     if (q.text?.trim()) {
       where.push("p.search_text LIKE ?");
-      params.push(`%${q.text.trim().toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+      params.push(
+        `%${q.text
+          .trim()
+          .toLowerCase()
+          .replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+      );
     }
     if (q.incidentId) {
       where.push("p.id IN (SELECT payment_id FROM incident_payments WHERE workspace_id = ? AND incident_id = ?)");
@@ -329,10 +327,16 @@ export class SqlRepository implements Repository {
     for (const chunk of chunks(ids)) {
       if (chunk.length === 0) continue;
       const ph = chunk.map(() => "?").join(", ");
-      for (const r of await this.db.query<{ payment_id: string; n: number }>(`SELECT payment_id, COUNT(*) AS n FROM reconciliation_findings WHERE workspace_id = ? AND payment_id IN (${ph}) GROUP BY payment_id`, [ws, ...chunk])) {
+      for (const r of await this.db.query<{ payment_id: string; n: number }>(
+        `SELECT payment_id, COUNT(*) AS n FROM reconciliation_findings WHERE workspace_id = ? AND payment_id IN (${ph}) GROUP BY payment_id`,
+        [ws, ...chunk],
+      )) {
         counts.set(r.payment_id, Number(r.n));
       }
-      for (const r of await this.db.query<{ payment_id: string; incident_id: string }>(`SELECT payment_id, incident_id FROM incident_payments WHERE workspace_id = ? AND payment_id IN (${ph}) ORDER BY incident_id`, [ws, ...chunk])) {
+      for (const r of await this.db.query<{ payment_id: string; incident_id: string }>(
+        `SELECT payment_id, incident_id FROM incident_payments WHERE workspace_id = ? AND payment_id IN (${ph}) ORDER BY incident_id`,
+        [ws, ...chunk],
+      )) {
         incs.set(r.payment_id, [...(incs.get(r.payment_id) ?? []), r.incident_id]);
       }
     }
@@ -495,6 +499,10 @@ export class SqlRepository implements Repository {
   async recordDelivery(ws: string, deliveryId: string, at: string) {
     const n = await this.insertRows("webhook_deliveries", [{ workspace_id: ws, delivery_id: deliveryId, received_at: at }], "ignore");
     return n > 0;
+  }
+
+  async forgetDelivery(ws: string, deliveryId: string) {
+    await this.db.execute("DELETE FROM webhook_deliveries WHERE workspace_id = ? AND delivery_id = ?", [ws, deliveryId]);
   }
 
   async getMeta(ws: string, key: string) {

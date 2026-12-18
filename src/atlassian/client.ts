@@ -6,9 +6,7 @@
 
 export type IntegrationStatus = "ok" | "empty" | "unauthorized" | "unavailable" | "not_configured" | "error";
 
-export type IntegrationResult<T> =
-  | { status: "ok"; data: T; source: string; note?: string }
-  | { status: Exclude<IntegrationStatus, "ok">; reason: string; source: string };
+export type IntegrationResult<T> = { status: "ok"; data: T; source: string; note?: string } | { status: Exclude<IntegrationStatus, "ok">; reason: string; source: string };
 
 export interface JiraIssueRef {
   key: string;
@@ -94,7 +92,10 @@ export class NotConnectedAtlassianClient implements AtlassianClient {
 
 /** Plain text → minimal Atlassian Document Format. */
 export function textToAdf(text: string): unknown {
-  const paragraphs = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const paragraphs = text
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
   return {
     type: "doc",
     version: 1,

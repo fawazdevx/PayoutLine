@@ -1,13 +1,5 @@
 import { deterministicId, sha256, stableStringify } from "../../domain/ids";
-import type {
-  LedgerEntry,
-  Payment,
-  ReconciliationConfig,
-  ReconciliationFinding,
-  ReconciliationRun,
-  RuleId,
-  Severity,
-} from "../../domain/types";
+import type { LedgerEntry, Payment, ReconciliationConfig, ReconciliationFinding, ReconciliationRun, RuleId, Severity } from "../../domain/types";
 import type { ReconciliationRule } from "./rule";
 import { amountMismatch } from "./rules/amountMismatch";
 import { brokenRelationship } from "./rules/brokenRelationship";
@@ -71,6 +63,8 @@ export interface RunInput {
   ledger: LedgerEntry[];
   config: ReconciliationConfig;
   asOf: string;
+  /** Per-payment evaluation time; defaults to asOf (a pinned demo clock applies only to demo payments). */
+  asOfFor?: (p: Payment) => string;
   now: string;
   triggeredBy: string;
   scope?: string[];
@@ -103,7 +97,7 @@ export function runReconciliation(input: RunInput): { run: ReconciliationRun; fi
   const findings: ReconciliationFinding[] = [];
 
   for (const payment of scoped) {
-    const ctx = { payment, ledger: ledgerIndex.get(payment.id) ?? [], ledgerAvailable, config, asOf };
+    const ctx = { payment, ledger: ledgerIndex.get(payment.id) ?? [], ledgerAvailable, config, asOf: input.asOfFor?.(payment) ?? asOf };
     for (const rule of enabled) {
       for (const d of rule.evaluate(ctx)) {
         findings.push({

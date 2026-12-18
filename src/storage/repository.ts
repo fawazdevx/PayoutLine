@@ -132,6 +132,8 @@ export interface Repository {
 
   /** Records a webhook delivery id; false if it was seen before (replay). */
   recordDelivery(ws: string, deliveryId: string, at: string): Promise<boolean>;
+  /** Releases a delivery whose processing failed, so the sender's retry is processed. */
+  forgetDelivery(ws: string, deliveryId: string): Promise<void>;
 
   getMeta(ws: string, key: string): Promise<string | undefined>;
   setMeta(ws: string, key: string, value: string): Promise<void>;
@@ -149,19 +151,7 @@ export function toSummary(p: Payment, findingCount: number, incidentIds: string[
 
 /** Text that a payment search matches against; identical for both backends. */
 export function searchText(p: Payment): string {
-  return [
-    p.id,
-    ...p.refs.paymentIds,
-    ...p.refs.endToEndRefs,
-    ...p.refs.providerRefs,
-    ...p.refs.txHashes,
-    ...p.refs.ledgerRefs,
-    p.customerRef,
-    p.walletAddress,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
+  return [p.id, ...p.refs.paymentIds, ...p.refs.endToEndRefs, ...p.refs.providerRefs, ...p.refs.txHashes, ...p.refs.ledgerRefs, p.customerRef, p.walletAddress].filter(Boolean).join(" ").toLowerCase();
 }
 
 export function clampPage(q: { limit?: number; offset?: number }): { limit: number; offset: number } {

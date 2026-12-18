@@ -1,14 +1,4 @@
-import {
-  type AtlassianClient,
-  type CreateIssueInput,
-  type DevArtifact,
-  type IntegrationResult,
-  JIRA_KEY_RE,
-  type JiraIssueRef,
-  type JiraProject,
-  type Runbook,
-  textToAdf,
-} from "./client";
+import { type AtlassianClient, type CreateIssueInput, type DevArtifact, type IntegrationResult, JIRA_KEY_RE, type JiraIssueRef, type JiraProject, type Runbook, textToAdf } from "./client";
 
 export interface HttpLike {
   status: number;
@@ -146,7 +136,15 @@ export class ForgeAtlassianClient implements AtlassianClient {
       if (r.status !== 201 && r.status !== 200) {
         if (r.status === 400) {
           const errs = obj(obj(await r.json()).errors);
-          return { status: "error", reason: `Jira rejected the issue: ${Object.entries(errs).map(([k, v]) => `${k}: ${String(v)}`).join("; ") || "invalid fields"}`, source: "jira" };
+          return {
+            status: "error",
+            reason: `Jira rejected the issue: ${
+              Object.entries(errs)
+                .map(([k, v]) => `${k}: ${String(v)}`)
+                .join("; ") || "invalid fields"
+            }`,
+            source: "jira",
+          };
         }
         return failure(r.status, "jira", "Creating the Jira issue");
       }
@@ -167,7 +165,14 @@ export class ForgeAtlassianClient implements AtlassianClient {
       const data = issues.map((i) => {
         const fields = obj(i.fields);
         const key = s(i.key) ?? "";
-        return { key, id: s(i.id) ?? "", summary: s(fields.summary), status: s(obj(fields.status).name), assignee: s(obj(fields.assignee).displayName), url: base ? `${base}/browse/${key}` : `/browse/${key}` };
+        return {
+          key,
+          id: s(i.id) ?? "",
+          summary: s(fields.summary),
+          status: s(obj(fields.status).name),
+          assignee: s(obj(fields.assignee).displayName),
+          url: base ? `${base}/browse/${key}` : `/browse/${key}`,
+        };
       });
       return data.length ? { status: "ok", data, source: "jira" } : { status: "empty", reason: "No issues matched", source: "jira" };
     } catch (e) {
@@ -254,7 +259,9 @@ export class ForgeAtlassianClient implements AtlassianClient {
             title: s(c.title) ?? s(res.title) ?? "Untitled",
             url: `${base}${s(obj(c._links).webui) ?? s(res.url) ?? ""}`,
             space: s(obj(res.resultGlobalContainer).title),
-            excerpt: s(res.excerpt)?.replace(/@@@(end)?hl@@@/g, "").slice(0, 280),
+            excerpt: s(res.excerpt)
+              ?.replace(/@@@(end)?hl@@@/g, "")
+              .slice(0, 280),
             lastModified: s(res.lastModified),
           };
         })

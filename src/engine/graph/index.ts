@@ -5,9 +5,10 @@
  *  - suggested:  a hypothesis (a deployment that may explain a cohort); never a conclusion
  *  - unresolved: something that should exist and was not found (a missing stage)
  */
+
+import { format, fromJSON } from "../../domain/money";
 import type { AtlassianLink, EdgeStatus, EngineeringChange, EvidenceGraph, GraphEdge, GraphNode, Incident, LedgerEntry, NodeType, Payment, ReconciliationFinding } from "../../domain/types";
 import { STAGE_LABEL } from "../../domain/types";
-import { format, fromJSON } from "../../domain/money";
 
 class Builder {
   nodes = new Map<string, GraphNode>();
@@ -39,16 +40,37 @@ function linkReason(p: Payment, e: Payment["events"][number]): string {
 function addPayment(b: Builder, p: Payment, opts: { detail: boolean }) {
   const pid = b.node(`payment:${p.id}`, "payment", p.id, { state: p.state, amount: money(p.originalAmount), provider: p.provider, corridor: p.corridor, demo: p.demo });
   const prov = b.node(`provider:${p.provider}`, "provider", p.provider);
-  b.edge(pid, prov, "processed_by", "verified", `Provider named on ${p.events.filter((e) => e.provider === p.provider).length} of this payment's events`, p.events.filter((e) => e.provider === p.provider).map((e) => e.eventId));
+  b.edge(
+    pid,
+    prov,
+    "processed_by",
+    "verified",
+    `Provider named on ${p.events.filter((e) => e.provider === p.provider).length} of this payment's events`,
+    p.events.filter((e) => e.provider === p.provider).map((e) => e.eventId),
+  );
   const route = b.node(`route:${p.route}`, "route", p.route);
   b.edge(pid, route, "follows_route", p.events.length ? "verified" : "inferred", "Route reported on the payment's events", []);
   if (p.customerRef) {
     const c = b.node(`customer:${p.customerRef}`, "customer", p.customerRef, { pseudonymized: true });
-    b.edge(pid, c, "for_customer", "verified", "Pseudonymized customer identifier on the funding event", p.events.filter((e) => e.stage === "funding").map((e) => e.eventId));
+    b.edge(
+      pid,
+      c,
+      "for_customer",
+      "verified",
+      "Pseudonymized customer identifier on the funding event",
+      p.events.filter((e) => e.stage === "funding").map((e) => e.eventId),
+    );
   }
   for (const tx of p.refs.txHashes) {
     const t = b.node(`tx:${tx}`, "blockchain_tx", `${tx.slice(0, 10)}…`, { hash: tx, network: p.network });
-    b.edge(pid, t, "settled_on_chain", "verified", "Transaction hash reported on the settlement event", p.events.filter((e) => e.refs.txHash === tx).map((e) => e.eventId));
+    b.edge(
+      pid,
+      t,
+      "settled_on_chain",
+      "verified",
+      "Transaction hash reported on the settlement event",
+      p.events.filter((e) => e.refs.txHash === tx).map((e) => e.eventId),
+    );
   }
   if (!opts.detail) return;
   for (const leg of p.legs) {
@@ -59,9 +81,24 @@ function addPayment(b: Builder, p: Payment, opts: { detail: boolean }) {
       continue;
     }
     const lid = b.node(`leg:${p.id}:${leg.stage}`, "leg", STAGE_LABEL[leg.stage], { state: leg.state, attempts: leg.attempts.length, amount: money(leg.amount) });
-    b.edge(pid, lid, "has_leg", "verified", "Reconstructed from events that carry this payment's references", leg.attempts.flatMap((a) => a.eventIds));
+    b.edge(
+      pid,
+      lid,
+      "has_leg",
+      "verified",
+      "Reconstructed from events that carry this payment's references",
+      leg.attempts.flatMap((a) => a.eventIds),
+    );
     for (const e of p.events.filter((x) => x.stage === leg.stage)) {
-      const eid = b.node(`event:${e.eventId}`, "event", `${e.status}${e.duplicateOf ? " (duplicate)" : ""}`, { stage: e.stage, occurredAt: e.occurredAt, ingestedAt: e.ingestedAt, source: e.source, sourceEventId: e.sourceEventId, duplicate: !!e.duplicateOf, error: e.errorCode });
+      const eid = b.node(`event:${e.eventId}`, "event", `${e.status}${e.duplicateOf ? " (duplicate)" : ""}`, {
+        stage: e.stage,
+        occurredAt: e.occurredAt,
+        ingestedAt: e.ingestedAt,
+        source: e.source,
+        sourceEventId: e.sourceEventId,
+        duplicate: !!e.duplicateOf,
+        error: e.errorCode,
+      });
       b.edge(lid, eid, "evidenced_by", "verified", linkReason(p, e), [e.eventId, e.rawEventId]);
     }
   }
@@ -103,7 +140,8 @@ export function paymentGraph(paymentId: string, input: GraphInput): EvidenceGrap
 function addIncident(b: Builder, inc: Incident, input: GraphInput, opts: { withPayments: boolean }) {
   const iid = b.node(`incident:${inc.id}`, "incident", inc.title, { severity: inc.severity, status: inc.status, payments: inc.paymentIds.length });
   for (const s of inc.suspected) {
-    if (s.attribute === "provider") b.edge(iid, b.node(`provider:${s.value}`, "provider", s.value), "concentrated_in", "inferred", `All cohort payments share provider ${s.value}; over-represented against the baseline`, []);
+    if (s.attribute === "provider")
+      b.edge(iid, b.node(`provider:${s.value}`, "provider", s.value), "concentrated_in", "inferred", `All cohort payments share provider ${s.value}; over-represented against the baseline`, []);
     if (s.attribute === "webhookProcessor") {
       const svc = b.node(`service:${s.value}`, "service", s.value);
       b.edge(iid, svc, "concentrated_in", "inferred", `All cohort payments were processed by ${s.value}; over-represented against the baseline`, []);

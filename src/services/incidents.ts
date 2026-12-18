@@ -29,7 +29,15 @@ export async function decideHypothesis(ctx: ServiceContext, incidentId: string, 
   const h = inc?.hypotheses.find((x) => x.id === hypothesisId);
   if (!inc || !h) throw new ServiceError("not_found", `No hypothesis ${hypothesisId} on incident ${incidentId}`);
   if (status === "confirmed" && !note?.trim()) throw new ServiceError("invalid", "Confirming a root cause needs a note naming the evidence that confirmed it");
-  const decision = { workspaceId: ctx.workspaceId, targetType: "hypothesis" as const, targetId: hypothesisId, value: status, note: note?.slice(0, 2000), decidedBy: ctx.accountId, decidedAt: ctx.now() };
+  const decision = {
+    workspaceId: ctx.workspaceId,
+    targetType: "hypothesis" as const,
+    targetId: hypothesisId,
+    value: status,
+    note: note?.slice(0, 2000),
+    decidedBy: ctx.accountId,
+    decidedAt: ctx.now(),
+  };
   await ctx.repo.saveDecision(decision);
   const [updated] = applyDecisions([inc], [decision], [inc]);
   if (updated) await ctx.repo.saveIncident(ctx.workspaceId, updated);

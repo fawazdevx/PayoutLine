@@ -20,8 +20,15 @@ const TEMPLATES: Record<Kind, string> = {
     "evt-1002,PAY-001,,fx_conversion,succeeded,2026-12-17T09:00:12Z,100.00,USD,153247.12,NGN,1532.4712,Example Pay,US-NG,,,,",
     "evt-1003,PAY-001,EXP-77A1,payout_instruction,pending,2026-12-17T09:00:30Z,153247.12,NGN,,,,Example Pay,US-NG,/v2/payouts,payout-webhooks@2.13.4,,",
   ].join("\n"),
-  ledger: ["entry_ref,payment_ref,account,direction,amount,currency,entry_type,posted_at", "JE-1,PAY-001,customer_balances:USD,debit,100.00,USD,reservation,2026-12-17T09:00:07Z", "JE-2,PAY-001,payout_clearing:USD,credit,100.00,USD,reservation,2026-12-17T09:00:07Z"].join("\n"),
-  engineering: ["change_id,kind,service,version,title,occurred_at,author,jira_key,url", "deploy-42,deployment,payout-webhooks,2.14.0,Deploy payout-webhooks 2.14.0,2026-12-17T13:58:00Z,a.person,OPS-12,"].join("\n"),
+  ledger: [
+    "entry_ref,payment_ref,account,direction,amount,currency,entry_type,posted_at",
+    "JE-1,PAY-001,customer_balances:USD,debit,100.00,USD,reservation,2026-12-17T09:00:07Z",
+    "JE-2,PAY-001,payout_clearing:USD,credit,100.00,USD,reservation,2026-12-17T09:00:07Z",
+  ].join("\n"),
+  engineering: [
+    "change_id,kind,service,version,title,occurred_at,author,jira_key,url",
+    "deploy-42,deployment,payout-webhooks,2.14.0,Deploy payout-webhooks 2.14.0,2026-12-17T13:58:00Z,a.person,OPS-12,",
+  ].join("\n"),
 };
 
 type Step = "kind" | "file" | "map" | "done";
@@ -64,7 +71,13 @@ export function ImportView({ onChange }: { onChange: () => void }) {
 
   const doPreview = (m?: ImportPreview["mapping"]) =>
     run(async () => {
-      const p = await call<ImportPreview>("previewImport", { fileName, content, kind, sourceName: sourceName || undefined, mapping: m ? { fields: m.fields, amountUnit: m.amountUnit, assumeOffset: m.assumeOffset, defaultProvider: m.defaultProvider, defaultRoute: m.defaultRoute } : undefined });
+      const p = await call<ImportPreview>("previewImport", {
+        fileName,
+        content,
+        kind,
+        sourceName: sourceName || undefined,
+        mapping: m ? { fields: m.fields, amountUnit: m.amountUnit, assumeOffset: m.assumeOffset, defaultProvider: m.defaultProvider, defaultRoute: m.defaultRoute } : undefined,
+      });
       setPreview(p);
       setMapping(p.mapping);
       setStep("map");
@@ -73,7 +86,13 @@ export function ImportView({ onChange }: { onChange: () => void }) {
   const doImport = () =>
     run(async () => {
       if (!mapping) return;
-      const r = await call<ImportResult>("executeImport", { fileName, content, kind, sourceName: sourceName || fileName, mapping: { fields: mapping.fields, amountUnit: mapping.amountUnit, assumeOffset: mapping.assumeOffset, defaultProvider: mapping.defaultProvider, defaultRoute: mapping.defaultRoute } });
+      const r = await call<ImportResult>("executeImport", {
+        fileName,
+        content,
+        kind,
+        sourceName: sourceName || fileName,
+        mapping: { fields: mapping.fields, amountUnit: mapping.amountUnit, assumeOffset: mapping.assumeOffset, defaultProvider: mapping.defaultProvider, defaultRoute: mapping.defaultRoute },
+      });
       setResult(r);
       setStep("done");
       onChange();
@@ -332,9 +351,9 @@ export function ImportView({ onChange }: { onChange: () => void }) {
 
       <Panel title="Webhooks">
         <p className="small muted">
-          Providers can push events to PayoutLine's web trigger, signed with HMAC-SHA256 over <code>timestamp.body</code> in <code>x-payoutline-signature: v1=&lt;hex&gt;</code>, with
-          <code> x-payoutline-timestamp</code> (Unix seconds, ±5 minutes) and a unique <code>x-payoutline-delivery</code> id. Replayed deliveries are acknowledged without reprocessing. Generate the signing secret in{" "}
-          <a href="#/settings">Settings</a>.
+          Providers can push events to PayoutLine's web trigger, signed with HMAC-SHA256 over <code>timestamp.delivery.body</code> in <code>x-payoutline-signature: v1=&lt;hex&gt;</code>, with
+          <code> x-payoutline-timestamp</code> (Unix seconds, ±5 minutes) and a unique <code>x-payoutline-delivery</code> id. Replayed deliveries are acknowledged without reprocessing. Generate the
+          signing secret in <a href="#/settings">Settings</a>.
         </p>
       </Panel>
 

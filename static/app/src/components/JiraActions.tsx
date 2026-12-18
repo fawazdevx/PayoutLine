@@ -6,6 +6,7 @@ interface Draft {
   summary: string;
   description: string;
   demo: boolean;
+  draftId: string;
 }
 type Result = { status: string; reason?: string; data?: { key?: string; url?: string; link?: unknown; issue?: { key: string; url: string } }; link?: { jiraKey: string; jiraUrl?: string } };
 
@@ -13,7 +14,17 @@ type Result = { status: string; reason?: string; data?: { key?: string; url?: st
  * Creating a Jira issue is the one write outside PayoutLine: the exact draft is
  * shown first, and nothing is sent until the person confirms.
  */
-export function JiraActions({ targetType, targetId, links, onChange }: { targetType: "payment" | "incident"; targetId: string; links: Array<{ jiraKey: string; jiraUrl?: string; relation: string }>; onChange: () => void }) {
+export function JiraActions({
+  targetType,
+  targetId,
+  links,
+  onChange,
+}: {
+  targetType: "payment" | "incident";
+  targetId: string;
+  links: Array<{ jiraKey: string; jiraUrl?: string; relation: string }>;
+  onChange: () => void;
+}) {
   const [draft, setDraft] = useState<Draft>();
   const [projectKey, setProjectKey] = useState("");
   const [linkKey, setLinkKey] = useState("");
@@ -112,7 +123,7 @@ export function JiraActions({ targetType, targetId, links, onChange }: { targetT
                 disabled={busy || !/^[A-Z][A-Z0-9_]{0,19}$/.test(projectKey)}
                 onClick={() =>
                   run(async () => {
-                    const r = await call<Result>("createJiraIssue", { targetType, targetId, projectKey, summary: draft.summary, confirmed: true });
+                    const r = await call<Result>("createJiraIssue", { targetType, targetId, projectKey, summary: draft.summary, draftId: draft.draftId, confirmed: true });
                     setMsg(describe(r, `Created ${r.data?.key ?? "issue"} and linked it.`));
                     setDraft(undefined);
                     if (r.status === "ok") onChange();

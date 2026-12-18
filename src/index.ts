@@ -8,7 +8,7 @@ import { runAction } from "./actions";
 import { HANDLERS, invoke } from "./api/handlers";
 import { contextFrom, type ForgeInvocationContext, forgeSecrets } from "./forge/context";
 import { handleWebhook } from "./services/webhooks";
-import { ensureMigrated } from "./storage/forgeSql";
+import { runMigrations } from "./storage/forgeSql";
 
 const resolver = new Resolver();
 for (const name of Object.keys(HANDLERS)) {
@@ -64,5 +64,5 @@ export async function webhook(req: WebTriggerRequest, context: ForgeInvocationCo
 
 /** Runs schema migrations on install and upgrade (also run lazily before first use). */
 export async function migrate() {
-  await ensureMigrated();
+  await runMigrations();
 }

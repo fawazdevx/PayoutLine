@@ -1,6 +1,6 @@
+import type { AtlassianClient } from "../atlassian/client";
 import { randomId } from "../domain/ids";
 import { DEFAULT_RECON_CONFIG, type Role, type WorkspaceSettings } from "../domain/types";
-import type { AtlassianClient } from "../atlassian/client";
 import type { Repository } from "../storage/repository";
 
 /**
@@ -66,4 +66,14 @@ export async function audit(ctx: ServiceContext, action: string, targetType: str
     at: ctx.now(),
     detail,
   });
+}
+
+/** Every finding matching a query, paged through so counts and totals are never cut at one page. */
+export async function allFindings(ctx: ServiceContext, q: Omit<import("../storage/repository").FindingQuery, "limit" | "offset"> = {}) {
+  const out: import("../domain/types").ReconciliationFinding[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const page = await ctx.repo.queryFindings(ctx.workspaceId, { ...q, limit: 500, offset });
+    out.push(...page.items);
+    if (page.items.length < 500 || out.length >= page.total) return out;
+  }
 }

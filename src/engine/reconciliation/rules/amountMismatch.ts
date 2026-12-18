@@ -1,4 +1,4 @@
-import { fromJSON, sub, toDecimalString, toJSON, type MoneyJSON } from "../../../domain/money";
+import { fromJSON, type MoneyJSON, sub, toDecimalString, toJSON } from "../../../domain/money";
 import type { Stage } from "../../../domain/types";
 import type { FindingDraft, ReconciliationRule } from "../rule";
 

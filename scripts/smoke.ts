@@ -28,16 +28,22 @@ await check("operational context", "operationalContext", { id: iid });
 await check("incident graph", "graph", { kind: "incident", id: iid });
 await check("payment graph", "graph", { kind: "payment", id: "PMT-1217-A001" });
 await check("import history", "importHistory");
-await check("import preview (sample)", "previewImport", { fileName: "s.csv", kind: "ledger", content: "entry_ref,payment_ref,account,direction,amount,currency,entry_type,posted_at\nJE-1,P-1,a:USD,debit,1.00,USD,reservation,2026-12-17T09:00:00Z" });
+await check("import preview (sample)", "previewImport", {
+  fileName: "s.csv",
+  kind: "ledger",
+  content: "entry_ref,payment_ref,account,direction,amount,currency,entry_type,posted_at\nJE-1,P-1,a:USD,debit,1.00,USD,reservation,2026-12-17T09:00:00Z",
+});
 for (const type of ["operations", "exposure", "reconciliation", "provider"]) await check(`report ${type}`, "generateReport", { type });
 const rep = await check("report incident", "generateReport", { type: "incident", scope: iid });
 await check("report as markdown", "getReport", { id: rep?.id, as: "markdown" });
 await check("report as csv", "getReport", { id: rep?.id, as: "csv" });
 await check("report list", "listReports");
 await check("settings", "settings");
-await check("draft Jira issue", "draftIssue", { targetType: "incident", targetId: iid });
-await check("create Jira issue without a site → result says not_configured", "createJiraIssue", { targetType: "incident", targetId: iid, projectKey: "OPS", confirmed: true });
+const draft = await check("draft Jira issue", "draftIssue", { targetType: "incident", targetId: iid });
+await check("create Jira issue from a changed draft is refused", "createJiraIssue", { targetType: "incident", targetId: iid, projectKey: "OPS", draftId: "drf_stale", confirmed: true }, false);
+await check("create Jira issue without a site → result says not_configured", "createJiraIssue", { targetType: "incident", targetId: iid, projectKey: "OPS", draftId: draft?.draftId, confirmed: true });
 await check("invalid input rejected", "searchPayments", { limit: 99999 }, false);
 console.log(`\n${failed ? `${failed} failed` : "all passed"} · ${cc?.totals?.payments} payments, ${findings?.total} open findings, ${incidents?.length} incidents`);
 process.exit(failed ? 1 : 0);
+
 export {};

@@ -26,7 +26,10 @@ export function IssuePanel({ issueKey }: { issueKey?: string }) {
                 {i.demo && <Badge tone="demo">demo</Badge>}
               </div>
               <span className="small muted">
-                {i.paymentIds.length} payments · {i.status} · leading hypothesis: {i.leadingHypothesis?.title ?? "none"} ({i.leadingHypothesis?.strength ?? "—"}, not confirmed unless stated)
+                {i.paymentIds.length} payments · {i.status} · leading hypothesis: {i.leadingHypothesis?.title ?? "none"}
+                {i.leadingHypothesis
+                  ? ` (${i.leadingHypothesis.strength}, ${i.leadingHypothesis.status === "hypothesis" ? "not confirmed" : `${i.leadingHypothesis.status} by ${i.leadingHypothesis.decidedBy ?? "a person"}`})`
+                  : ""}
               </span>
             </div>
           ))}

@@ -68,7 +68,11 @@ export function generateHypotheses(input: Input): RootCauseHypothesis[] {
     const healthyWith = healthy.filter((p) => attributeValue(p, s.attribute) === s.value && problemTime(p) >= onsetAt);
     const breakdown: RootCauseHypothesis["scoreBreakdown"] = [
       { factor: "coverage", points: Math.round(30 * coverage), reason: `${s.support} of ${s.problemTotal} cohort payments carry ${s.value}` },
-      { factor: "contrast", points: Math.round(Math.min(25, z * 2)), reason: `failure rate ${pct(s.support, s.baselineWithValue)} with the value vs ${(Number.parseFloat(s.rateWithout) * 100).toFixed(1)}% without (z = ${s.zScore})` },
+      {
+        factor: "contrast",
+        points: Math.round(Math.min(25, z * 2)),
+        reason: `failure rate ${pct(s.support, s.baselineWithValue)} with the value vs ${(Number.parseFloat(s.rateWithout) * 100).toFixed(1)}% without (z = ${s.zScore})`,
+      },
     ];
     if (narrowest && narrowest.attribute === s.attribute && narrowest.value === s.value && significant.length > 1) {
       breakdown.push({ factor: "specificity", points: 15, reason: "narrowest distinguishing value: it explains the cohort with the fewest unaffected payments" });
@@ -78,7 +82,11 @@ export function generateHypotheses(input: Input): RootCauseHypothesis[] {
     }
     const supporting: Observation[] = [
       { kind: "fact", text: `${s.support} of ${s.problemTotal} cohort payments have ${NOUN[s.attribute]?.toLowerCase()} ${s.value}.`, recordIds: sample(cohort) },
-      { kind: "fact", text: `${s.support} of ${s.baselineWithValue} payments with ${s.value} are in the cohort, against ${(Number.parseFloat(s.rateWithout) * 100).toFixed(1)}% of payments without it (two-proportion z = ${s.zScore}).`, recordIds: [] },
+      {
+        kind: "fact",
+        text: `${s.support} of ${s.baselineWithValue} payments with ${s.value} are in the cohort, against ${(Number.parseFloat(s.rateWithout) * 100).toFixed(1)}% of payments without it (two-proportion z = ${s.zScore}).`,
+        recordIds: [],
+      },
     ];
     const contradicting: Observation[] = [];
     if (healthyWith.length > 0) {
@@ -141,7 +149,12 @@ export function generateHypotheses(input: Input): RootCauseHypothesis[] {
       contradicting.push({ kind: "fact", text: `The deployment at ${d.occurredAt} came after the first affected payment at ${onsetAt}.`, recordIds: [d.id] });
     } else if (gap <= 120) {
       breakdown.push({ factor: "timing", points: 15, reason: `onset ${gap} minutes after the deploy (timing alone is weak evidence)` });
-      supporting.push({ kind: "fact", text: `First affected payment at ${onsetAt}, ${gap} minutes after ${d.service}${d.version ? ` ${d.version}` : ""} was deployed at ${d.occurredAt}.`, recordIds: [d.id, ...ids.slice(0, 1)], at: d.occurredAt });
+      supporting.push({
+        kind: "fact",
+        text: `First affected payment at ${onsetAt}, ${gap} minutes after ${d.service}${d.version ? ` ${d.version}` : ""} was deployed at ${d.occurredAt}.`,
+        recordIds: [d.id, ...ids.slice(0, 1)],
+        at: d.occurredAt,
+      });
     } else {
       breakdown.push({ factor: "timing", points: 5, reason: `onset ${gap} minutes after the deploy` });
     }
@@ -157,24 +170,45 @@ export function generateHypotheses(input: Input): RootCauseHypothesis[] {
       if (share >= 0.8) {
         versionEvidence = true;
         breakdown.push({ factor: "version split", points: 40, reason: `${cohortWith.length} of ${cohort.length} cohort payments ran on ${version}` });
-        supporting.push({ kind: "fact", text: `${cohortWith.length} of ${cohort.length} affected payments were processed by version ${version}.`, recordIds: cohortWith.slice(0, 12).map((p) => p.id) });
+        supporting.push({
+          kind: "fact",
+          text: `${cohortWith.length} of ${cohort.length} affected payments were processed by version ${version}.`,
+          recordIds: cohortWith.slice(0, 12).map((p) => p.id),
+        });
       } else {
         breakdown.push({ factor: "version split", points: -10, reason: `only ${cohortWith.length} of ${cohort.length} cohort payments ran on ${version}` });
-        contradicting.push({ kind: "fact", text: `Only ${cohortWith.length} of ${cohort.length} affected payments ran on ${version}.`, recordIds: cohort.filter((p) => !has(p)).slice(0, 12).map((p) => p.id) });
+        contradicting.push({
+          kind: "fact",
+          text: `Only ${cohortWith.length} of ${cohort.length} affected payments ran on ${version}.`,
+          recordIds: cohort
+            .filter((p) => !has(p))
+            .slice(0, 12)
+            .map((p) => p.id),
+        });
       }
       if (sameServiceOther.length > 0) {
         breakdown.push({ factor: "control group", points: 10, reason: `${sameServiceOther.length} payments on another ${d.service} version completed after the deploy` });
-        supporting.push({ kind: "fact", text: `${sameServiceOther.length} payments processed by a different ${d.service} version completed normally in the same period.`, recordIds: sameServiceOther.slice(0, 12).map((p) => p.id) });
+        supporting.push({
+          kind: "fact",
+          text: `${sameServiceOther.length} payments processed by a different ${d.service} version completed normally in the same period.`,
+          recordIds: sameServiceOther.slice(0, 12).map((p) => p.id),
+        });
       }
       if (healthyWith.length > 0) {
         breakdown.push({ factor: "counter-examples", points: -Math.min(30, healthyWith.length * 3), reason: `${healthyWith.length} payments on ${version} completed normally after the deploy` });
         contradicting.push({ kind: "fact", text: `${healthyWith.length} payments on ${version} completed normally after the deploy.`, recordIds: healthyWith.slice(0, 12).map((p) => p.id) });
       }
     } else {
-      contradicting.push({ kind: "interpretation", text: "The deployment record has no version, so affected and unaffected payments cannot be split by version; only timing links them.", recordIds: [d.id] });
+      contradicting.push({
+        kind: "interpretation",
+        text: "The deployment record has no version, so affected and unaffected payments cannot be split by version; only timing links them.",
+        recordIds: [d.id],
+      });
     }
 
-    const related = input.changes.filter((c) => c.id !== d.id && c.service === d.service && (c.version === d.version || Math.abs(minutesBetween(c.occurredAt, d.occurredAt)) <= 24 * 60) && c.kind !== "deployment");
+    const related = input.changes.filter(
+      (c) => c.id !== d.id && c.service === d.service && (c.version === d.version || Math.abs(minutesBetween(c.occurredAt, d.occurredAt)) <= 24 * 60) && c.kind !== "deployment",
+    );
     const score = clamp(breakdown.reduce((a, b) => a + b.points, 0));
     out.push({
       id: deterministicId("hyp", input.incidentId, "deployment", d.id),
@@ -189,7 +223,12 @@ export function generateHypotheses(input: Input): RootCauseHypothesis[] {
       contradicting,
       missingEvidence: [
         `Error logs from ${d.service}${d.version ? ` ${d.version}` : ""} between ${d.occurredAt} and now`,
-        related.length ? `Review of the change: ${related.map((r) => r.title).slice(0, 2).join("; ")}` : "The code diff shipped in this deployment",
+        related.length
+          ? `Review of the change: ${related
+              .map((r) => r.title)
+              .slice(0, 2)
+              .join("; ")}`
+          : "The code diff shipped in this deployment",
         "Provider status for 3–5 affected references, to rule out a provider-side cause",
         "A canary or rollback comparison showing the failure stops on the previous version",
       ],
@@ -236,4 +275,14 @@ function missingFor(attribute: CohortAttribute, value: string): string[] {
     default:
       return [`Whether other payments with ${value} outside this window behave normally`];
   }
+}
+
+/** The hypothesis to lead with: one a person confirmed, else the highest-scored one nobody rejected. */
+export function leadingHypothesis<H extends { status: "hypothesis" | "confirmed" | "rejected" }>(hyps: H[]): H | undefined {
+  return hyps.find((x) => x.status === "confirmed") ?? hyps.find((x) => x.status !== "rejected");
+}
+
+/** How a hypothesis reads in text: its decided status and who decided it, or that it is unconfirmed. */
+export function hypothesisStatusText(x: { status: "hypothesis" | "confirmed" | "rejected"; decidedBy?: string }): string {
+  return x.status === "confirmed" ? `CONFIRMED by ${x.decidedBy ?? "a person"}` : x.status === "rejected" ? `REJECTED by ${x.decidedBy ?? "a person"}` : "NOT confirmed";
 }

@@ -42,15 +42,7 @@ export function isDistinguishing(s: AttributeStat, config: CohortConfig): boolea
   return Number.parseFloat(s.zScore) >= config.zThreshold && Number.parseFloat(s.lift) >= config.minLift;
 }
 
-export const COHORT_ATTRIBUTES: CohortAttribute[] = [
-  "provider",
-  "corridor",
-  "endpoint",
-  "webhookProcessor",
-  "route",
-  "integrationVersion",
-  "network",
-];
+export const COHORT_ATTRIBUTES: CohortAttribute[] = ["provider", "corridor", "endpoint", "webhookProcessor", "route", "integrationVersion", "network"];
 
 export const ATTRIBUTE_LABEL: Record<CohortAttribute, string> = {
   provider: "Provider",
@@ -137,14 +129,7 @@ function severityFor(count: number, exposureLines: number, hasCritical: boolean)
  * the distinguishing ones define the cohort's membership. Every statistic
  * is reported so the grouping can be checked by hand.
  */
-export function detectIncidents(input: {
-  workspaceId: string;
-  payments: Payment[];
-  findings: ReconciliationFinding[];
-  changes: EngineeringChange[];
-  now: string;
-  config?: CohortConfig;
-}): Incident[] {
+export function detectIncidents(input: { workspaceId: string; payments: Payment[]; findings: ReconciliationFinding[]; changes: EngineeringChange[]; now: string; config?: CohortConfig }): Incident[] {
   const config = input.config ?? DEFAULT_COHORT_CONFIG;
   const baseline = input.payments;
   const problems = baseline.filter(isProblem);
@@ -210,9 +195,7 @@ export function detectIncidents(input: {
     const cohortFindings = input.findings.filter((f) => cohortIds.has(f.paymentId));
     const exposure = computeExposure(cohort, cohortFindings);
     // Suspected: distinguishing values that every cohort member carries.
-    const suspected = shared
-      .filter((s) => s.attribute !== "timeWindow" && s.support === cohort.length && isDistinguishing(s, config))
-      .map((s) => ({ attribute: s.attribute, value: s.value }));
+    const suspected = shared.filter((s) => s.attribute !== "timeWindow" && s.support === cohort.length && isDistinguishing(s, config)).map((s) => ({ attribute: s.attribute, value: s.value }));
     const id = deterministicId("inc", input.workspaceId, signature, ...suspected.map((s) => `${s.attribute}=${s.value}`), onsetAt.slice(0, 13));
     const hypotheses = generateHypotheses({ incidentId: id, cohort, baseline, distinguishing: shared.filter((s) => s.attribute !== "timeWindow"), changes: input.changes, onsetAt, signature, config });
 
@@ -235,7 +218,11 @@ export function detectIncidents(input: {
           ? `They share ${suspected.map((s) => `${ATTRIBUTE_LABEL[s.attribute].toLowerCase()} ${s.value}`).join(", ")}, each over-represented against the ${baseline.length}-payment baseline (z ≥ ${config.zThreshold}, lift ≥ ${config.minLift}).`
           : "No attribute distinguishes them from the baseline; they share only the failure signature."
       } Uncertain value: ${exposureText || "none recorded"}. Grouping is statistical; causes below are hypotheses.`,
-      severity: severityFor(cohort.length, exposure.lines.length, cohortFindings.some((f) => f.severity === "critical")),
+      severity: severityFor(
+        cohort.length,
+        exposure.lines.length,
+        cohortFindings.some((f) => f.severity === "critical"),
+      ),
       status: "open",
       detectedAt: input.now,
       updatedAt: input.now,

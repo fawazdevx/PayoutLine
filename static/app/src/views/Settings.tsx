@@ -60,7 +60,15 @@ export function SettingsView({ onChange }: { onChange: () => void }) {
     <label className="field">
       {l}
       <span className="row" style={{ gap: 6 }}>
-        <input type="number" min={0} step={1} value={recon[k] as number} disabled={!admin} onChange={(e) => setRecon({ ...recon, [k]: Number.parseInt(e.target.value || "0", 10) })} style={{ width: 110 }} />
+        <input
+          type="number"
+          min={0}
+          step={1}
+          value={recon[k] as number}
+          disabled={!admin}
+          onChange={(e) => setRecon({ ...recon, [k]: Number.parseInt(e.target.value || "0", 10) })}
+          style={{ width: 110 }}
+        />
         <span className="faint">{unit}</span>
       </span>
     </label>
@@ -76,7 +84,26 @@ export function SettingsView({ onChange }: { onChange: () => void }) {
       {msg && <div className="callout info">{msg}</div>}
       {err && <ErrorState error={err} />}
 
-      <Panel title="Reconciliation tolerances" actions={admin && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => act(async () => { await call("updateSettings", { recon, maskCustomerData: mask }); return "Saved. Analysis rebuilt with the new configuration."; })}>Save and re-run</button>}>
+      <Panel
+        title="Reconciliation tolerances"
+        actions={
+          admin && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={busy}
+              onClick={() =>
+                act(async () => {
+                  await call("updateSettings", { recon, maskCustomerData: mask });
+                  return "Saved. Analysis rebuilt with the new configuration.";
+                })
+              }
+            >
+              Save and re-run
+            </button>
+          )
+        }
+      >
         <div className="filters">
           {num("fxToleranceBps", "FX tolerance", "basis points")}
           {num("feeToleranceMinor", "Fee tolerance", "minor units")}
@@ -130,9 +157,7 @@ export function SettingsView({ onChange }: { onChange: () => void }) {
       </Panel>
 
       <Panel title="Webhook signing secret">
-        <p className="small">
-          Status: {s.data.webhookSecretConfigured ? <Badge tone="good">configured</Badge> : <Badge tone="warn">not configured</Badge>}
-        </p>
+        <p className="small">Status: {s.data.webhookSecretConfigured ? <Badge tone="good">configured</Badge> : <Badge tone="warn">not configured</Badge>}</p>
         {admin && (
           <button
             type="button"
@@ -156,10 +181,30 @@ export function SettingsView({ onChange }: { onChange: () => void }) {
         <p className="small muted">The synthetic dataset covers scenarios A–G. Removing it deletes only records flagged demo; imported data is untouched.</p>
         {admin && (
           <div className="row">
-            <button type="button" className="btn" disabled={busy} onClick={() => act(async () => { await call("resetDemo", { reseed: true }); return "Demo data reset and reseeded."; })}>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                act(async () => {
+                  await call("resetDemo", { reseed: true });
+                  return "Demo data reset and reseeded.";
+                })
+              }
+            >
               Reset and reseed demo
             </button>
-            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => act(async () => { await call("resetDemo", { reseed: false }); return "Demo data removed."; })}>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={busy}
+              onClick={() =>
+                act(async () => {
+                  await call("resetDemo", { reseed: false });
+                  return "Demo data removed.";
+                })
+              }
+            >
               Remove demo data
             </button>
           </div>

@@ -28,7 +28,14 @@ export function PaymentsView() {
   }, [text]);
   useEffect(() => {
     setOffset(0);
-    setQuery({ q: debounced || undefined, states: states.join(",") || undefined, provider: provider || undefined, currency: currency || undefined, corridor: corridor || undefined, incident: incidentId || undefined });
+    setQuery({
+      q: debounced || undefined,
+      states: states.join(",") || undefined,
+      provider: provider || undefined,
+      currency: currency || undefined,
+      corridor: corridor || undefined,
+      incident: incidentId || undefined,
+    });
   }, [debounced, states, provider, currency, corridor, incidentId]);
 
   const payload = {

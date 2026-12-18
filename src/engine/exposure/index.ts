@@ -1,4 +1,4 @@
-import { fromJSON, money, type MoneyJSON, sub, toDecimalString } from "../../domain/money";
+import { fromJSON, type MoneyJSON, money, sub, toDecimalString } from "../../domain/money";
 import type { Exposure, ExposureCategory, ExposureLine, Payment, ReconciliationFinding } from "../../domain/types";
 
 export const EXPOSURE_LABEL: Record<ExposureCategory, string> = {
@@ -90,7 +90,9 @@ export function computeExposure(payments: Payment[], findings: ReconciliationFin
     if (dupSeen.has(f.paymentId)) continue;
     dupSeen.add(f.paymentId);
     bump("potential_duplicate", f.differenceAmount, f.paymentId);
-    trace.push(`${f.paymentId}: duplicate settlement evidence → potential_duplicate ${toDecimalString(fromJSON(f.differenceAmount))} ${f.differenceAmount.currency} (finding ${f.id}; separate from the payment's principal)`);
+    trace.push(
+      `${f.paymentId}: duplicate settlement evidence → potential_duplicate ${toDecimalString(fromJSON(f.differenceAmount))} ${f.differenceAmount.currency} (finding ${f.id}; separate from the payment's principal)`,
+    );
   }
 
   const lines: ExposureLine[] = [...totals.entries()]

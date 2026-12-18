@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { migrations } from "./schema";
-import { SqlRepository, type SqlExecutor, type SqlParam } from "./sql";
+import { type SqlExecutor, type SqlParam, SqlRepository } from "./sql";
 
 /** SQLite executor used to run the SQL repository's real queries in tests and the local harness. */
 export function sqliteExecutor(db: Database): SqlExecutor {

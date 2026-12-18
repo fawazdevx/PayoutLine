@@ -153,10 +153,25 @@ function collectColumns(rows: ParsedRow[]): string[] {
   return [...seen];
 }
 
+/**
+ * JSON.parse that keeps every number as its exact source text, so an amount
+ * such as 1.123456789012345678 ETH never passes through a float. Runtimes
+ * without source-text access (pre-Node 21) turn any number a double cannot
+ * hold exactly into an invalid marker, which amount validation then rejects.
+ */
+const SOURCE_TEXT = (JSON.parse("1", (_k, v, c?: { source?: string }) => c?.source ?? v) as unknown) === "1";
+export function parseJsonLossless(text: string): unknown {
+  return JSON.parse(text, (_k, v, c?: { source?: string }) => {
+    if (typeof v !== "number") return v;
+    if (SOURCE_TEXT && c?.source) return c.source;
+    return Number.isSafeInteger(v) ? String(v) : "unrepresentable-number";
+  });
+}
+
 function parseJsonArray(text: string): ParseResult {
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = parseJsonLossless(text);
   } catch (e) {
     throw new ParseError("invalid_json", `Invalid JSON: ${(e as Error).message}`);
   }
@@ -185,7 +200,7 @@ function parseJsonl(text: string): ParseResult {
     count++;
     if (count > MAX_ROWS) return;
     try {
-      const v = JSON.parse(line);
+      const v = parseJsonLossless(line) as Record<string, unknown>;
       if (!v || typeof v !== "object" || Array.isArray(v)) {
         errors.push({ row: idx + 1, code: "not_object", message: "Line is not a JSON object" });
         return;

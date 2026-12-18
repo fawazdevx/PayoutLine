@@ -29,14 +29,16 @@ export const forgeSecrets: SecretStore = {
 const adminCache = new Map<string, { at: number; admin: boolean }>();
 
 /** Jira global ADMINISTER permission, asked as the user (cached briefly per warm runtime). */
-async function isJiraAdmin(accountId: string): Promise<boolean> {
-  const hit = adminCache.get(accountId);
+async function isJiraAdmin(workspaceId: string, accountId: string): Promise<boolean> {
+  // Keyed by site too: one account can be an admin on one site and not another, and a warm runtime may serve several.
+  const key = `${workspaceId}|${accountId}`;
+  const hit = adminCache.get(key);
   if (hit && Date.now() - hit.at < 5 * 60_000) return hit.admin;
   try {
     const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { headers: { Accept: "application/json" } });
     const body = (await res.json()) as { permissions?: { ADMINISTER?: { havePermission?: boolean } } };
     const admin = res.status === 200 && body.permissions?.ADMINISTER?.havePermission === true;
-    adminCache.set(accountId, { at: Date.now(), admin });
+    adminCache.set(key, { at: Date.now(), admin });
     return admin;
   } catch {
     return false;
@@ -61,7 +63,7 @@ export function workspaceOf(c: ForgeInvocationContext): string {
  */
 export async function contextFrom(c: ForgeInvocationContext, opts: { asUser: boolean }): Promise<ServiceContext> {
   const workspaceId = workspaceOf(c);
-  await ensureMigrated();
+  await ensureMigrated(workspaceId);
   const accountId = opts.asUser ? c.accountId : "system:webtrigger";
   if (!accountId) throw new Error("Missing user context");
   return {
@@ -70,6 +72,6 @@ export async function contextFrom(c: ForgeInvocationContext, opts: { asUser: boo
     repo,
     atlassian: new ForgeAtlassianClient(forgeFetcher(c.cloudId)),
     now: () => new Date().toISOString(),
-    isSiteAdmin: opts.asUser ? await isJiraAdmin(accountId) : false,
+    isSiteAdmin: opts.asUser ? await isJiraAdmin(workspaceId, accountId) : false,
   };
 }

@@ -20,6 +20,8 @@ Rules that keep the data honest:
 `POST` JSON to the app's web trigger URL with:
 - `x-payoutline-timestamp`: Unix seconds (within 5 minutes of now)
 - `x-payoutline-delivery`: a unique id per delivery (8–128 safe characters)
-- `x-payoutline-signature`: `v1=` + hex HMAC-SHA256 of `timestamp + "." + body` with the secret from Settings
+- `x-payoutline-signature`: `v1=` + hex HMAC-SHA256 of `timestamp + "." + delivery + "." + body` with the secret from Settings
 
-Responses: `202` accepted (with counts), `200` duplicate delivery (not reprocessed), `400` malformed, `401` bad signature or stale, `413` too large, `503` no secret configured.
+Webhook amounts are major units (`"12.34"`), sent as JSON strings or numbers; numbers are read from their exact text, never through floating point. A provider that sends integer minor units must convert them, or use file import with the minor-unit option.
+
+Responses: `202` accepted (with counts), `200` duplicate delivery (not reprocessed), `400` malformed, `401` bad signature or stale, `413` too large, `503` no secret configured, or processing failed (the delivery is released; retry it).

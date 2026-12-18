@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  MoneyBag,
   add,
   bpsDifference,
   convert,
@@ -9,6 +8,7 @@ import {
   fromDecimalString,
   fromMinorNumber,
   fromMinorString,
+  MoneyBag,
   money,
   percentageOf,
   sum,

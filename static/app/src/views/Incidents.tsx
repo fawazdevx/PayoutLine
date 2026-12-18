@@ -15,7 +15,9 @@ export function IncidentsView() {
   return (
     <>
       <h1>Incidents</h1>
-      <p className="muted small">Cohorts of problem payments that share a failure signature and over-represented attributes. Grouping is statistical; every cause below is a hypothesis until a person confirms it.</p>
+      <p className="muted small">
+        Cohorts of problem payments that share a failure signature and over-represented attributes. Grouping is statistical; every cause below is a hypothesis until a person confirms it.
+      </p>
       {!list.data?.length ? (
         <Panel>
           <Empty title="No incident cohorts">No group of problem payments is concentrated enough to call an incident.</Empty>
@@ -156,7 +158,14 @@ export function IncidentDetailView({ id }: { id: string }) {
                           <td>
                             {label(s.attribute)} {suspected && <Badge tone="accent">distinguishing</Badge>}
                           </td>
-                          <td className="mono small">{s.attribute === "timeWindow" ? s.value.split("/").map((t) => time(t)).join(" – ") : s.value}</td>
+                          <td className="mono small">
+                            {s.attribute === "timeWindow"
+                              ? s.value
+                                  .split("/")
+                                  .map((t) => time(t))
+                                  .join(" – ")
+                              : s.value}
+                          </td>
                           <td className="num">
                             {s.support}/{s.problemTotal}
                           </td>
@@ -174,7 +183,14 @@ export function IncidentDetailView({ id }: { id: string }) {
               {inc.differingAttributes.length > 0 && (
                 <p className="small muted" style={{ marginTop: 8 }}>
                   Varies within the cohort:{" "}
-                  {inc.differingAttributes.map((d) => `${label(d.attribute)} (${Object.entries(d.values).map(([k, n]) => `${k} ${n}`).join(", ")})`).join("; ")}
+                  {inc.differingAttributes
+                    .map(
+                      (d) =>
+                        `${label(d.attribute)} (${Object.entries(d.values)
+                          .map(([k, n]) => `${k} ${n}`)
+                          .join(", ")})`,
+                    )
+                    .join("; ")}
                 </p>
               )}
               <p className="faint small">{inc.method}</p>

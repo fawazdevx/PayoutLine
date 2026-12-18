@@ -69,9 +69,39 @@ const PROCESSOR_A = (at: string, r: () => number) => (at >= DEMO_DEPLOY.at && r(
 const CORRIDORS: Record<string, Corridor> = {
   "US-NG": { code: "US-NG", provider: "Provider A", from: "USD", to: "NGN", rate: "1532.4712", network: "NIP", endpoint: "/v2/payouts", processor: PROCESSOR_A, route: "fiat_payout" },
   "US-GH": { code: "US-GH", provider: "Provider A", from: "USD", to: "GHS", rate: "15.0730", network: "GhIPSS", endpoint: "/v2/payouts", processor: PROCESSOR_A, route: "fiat_payout" },
-  "GB-GH": { code: "GB-GH", provider: "Provider B", from: "GBP", to: "GHS", rate: "19.4210", network: "GhIPSS", endpoint: "/payouts", processor: () => "provider-b-webhooks@1.9.2", route: "fiat_payout" },
-  "US-KE": { code: "US-KE", provider: "Provider C", from: "USD", to: "KES", rate: "129.3150", network: "PesaLink", endpoint: "/disbursements", processor: () => "provider-c-webhooks@3.2.1", route: "fiat_payout" },
-  "US-KE-USDC": { code: "US-KE", provider: "Provider C", from: "USD", to: "USDC", rate: "0.9998", network: "Solana", endpoint: "/offramp/payouts", processor: () => "provider-c-webhooks@3.2.1", route: "stablecoin_payout" },
+  "GB-GH": {
+    code: "GB-GH",
+    provider: "Provider B",
+    from: "GBP",
+    to: "GHS",
+    rate: "19.4210",
+    network: "GhIPSS",
+    endpoint: "/payouts",
+    processor: () => "provider-b-webhooks@1.9.2",
+    route: "fiat_payout",
+  },
+  "US-KE": {
+    code: "US-KE",
+    provider: "Provider C",
+    from: "USD",
+    to: "KES",
+    rate: "129.3150",
+    network: "PesaLink",
+    endpoint: "/disbursements",
+    processor: () => "provider-c-webhooks@3.2.1",
+    route: "fiat_payout",
+  },
+  "US-KE-USDC": {
+    code: "US-KE",
+    provider: "Provider C",
+    from: "USD",
+    to: "USDC",
+    rate: "0.9998",
+    network: "Solana",
+    endpoint: "/offramp/payouts",
+    processor: () => "provider-c-webhooks@3.2.1",
+    route: "stablecoin_payout",
+  },
 };
 
 function iso(base: string, plusSeconds: number): string {
@@ -91,12 +121,7 @@ function base58(r: () => number, n: number): string {
   return s;
 }
 
-type Fate =
-  | { kind: "healthy" }
-  | { kind: "stuck_at_payout" }
-  | { kind: "fail_institution"; code: string }
-  | { kind: "fail_auth"; code: string }
-  | { kind: "in_flight" };
+type Fate = { kind: "healthy" } | { kind: "stuck_at_payout" } | { kind: "fail_institution"; code: string } | { kind: "fail_auth"; code: string } | { kind: "in_flight" };
 
 interface Plan {
   id: string;
@@ -221,7 +246,17 @@ export function generateDemo(seed = 20261217): DemoDataset {
     const funding = { ...common, end_to_end_ref: e2e, amount: srcStr, currency: srcCur, customer_id: p.customer, description: p.description };
     emit({ ...funding, stage: "funding", status: "succeeded", occurred_at: t(0) });
     if (p.fate.kind === "fail_auth") {
-      emit({ ...common, end_to_end_ref: e2e, stage: "authorization", status: "failed", occurred_at: t(4), amount: srcStr, currency: srcCur, error_code: p.fate.code, error_message: `Authorization declined: ${p.fate.code.toLowerCase().replace(/_/g, " ")}` });
+      emit({
+        ...common,
+        end_to_end_ref: e2e,
+        stage: "authorization",
+        status: "failed",
+        occurred_at: t(4),
+        amount: srcStr,
+        currency: srcCur,
+        error_code: p.fate.code,
+        error_message: `Authorization declined: ${p.fate.code.toLowerCase().replace(/_/g, " ")}`,
+      });
       return;
     }
     emit({ ...common, end_to_end_ref: e2e, stage: "authorization", status: "succeeded", occurred_at: t(4), amount: srcStr, currency: srcCur });
@@ -232,14 +267,35 @@ export function generateDemo(seed = 20261217): DemoDataset {
       post(p.id, `payout_clearing:${srcCur}`, "credit", srcStr, srcCur, "reservation", t(7));
     }
     const counterStr = toDecimalString(counter);
-    emit({ ...common, stage: "fx_conversion", status: "succeeded", occurred_at: t(12), amount: srcStr, currency: srcCur, counter_amount: counterStr, counter_currency: c.to, fx_rate: rate, service: "fx-quotes" });
+    emit({
+      ...common,
+      stage: "fx_conversion",
+      status: "succeeded",
+      occurred_at: t(12),
+      amount: srcStr,
+      currency: srcCur,
+      counter_amount: counterStr,
+      counter_currency: c.to,
+      fx_rate: rate,
+      service: "fx-quotes",
+    });
 
     let payoutCurrency = c.to;
     let payoutAmount = counterStr;
     let tOff = 20;
     if (c.route === "stablecoin_payout") {
       const tx = base58(r, 64);
-      emit({ ...common, provider: "Provider S", tx_hash: tx, stage: "stablecoin_settlement", status: "succeeded", occurred_at: t(40), amount: counterStr, currency: "USDC", wallet_address: base58(r, 44) });
+      emit({
+        ...common,
+        provider: "Provider S",
+        tx_hash: tx,
+        stage: "stablecoin_settlement",
+        status: "succeeded",
+        occurred_at: t(40),
+        amount: counterStr,
+        currency: "USDC",
+        wallet_address: base58(r, 44),
+      });
       if (!opts.noLedger) {
         post(p.id, "usdc_treasury:USDC", "debit", counterStr, "USDC", "settlement", t(40));
         post(p.id, "provider_s_settlement:USDC", "credit", counterStr, "USDC", "settlement", t(40));
@@ -251,7 +307,13 @@ export function generateDemo(seed = 20261217): DemoDataset {
     const providerRef = `${c.provider.slice(-1)}-${hex(r, 12).toUpperCase()}`;
     const payout = { ...common, provider_ref: providerRef, endpoint: c.endpoint, webhook_processor: proc, integration_version: proc.split("@")[1], amount: payoutAmount, currency: payoutCurrency };
     const sched = DEMO_FEE_SCHEDULES[c.provider as keyof typeof DEMO_FEE_SCHEDULES];
-    const fee = sched && payoutCurrency !== "USDC" ? toDecimalString({ amount: (percentageOf(fromDecimalString(payoutAmount, payoutCurrency), sched.bps).amount + BigInt(sched.fixedMinor)) * BigInt(opts.feeMultiplier ?? 1), currency: payoutCurrency }) : undefined;
+    const fee =
+      sched && payoutCurrency !== "USDC"
+        ? toDecimalString({
+            amount: (percentageOf(fromDecimalString(payoutAmount, payoutCurrency), sched.bps).amount + BigInt(sched.fixedMinor)) * BigInt(opts.feeMultiplier ?? 1),
+            currency: payoutCurrency,
+          })
+        : undefined;
     emit({ ...payout, stage: "payout_instruction", status: "initiated", occurred_at: t(tOff) });
     emit({ ...payout, stage: "payout_instruction", status: "pending", occurred_at: t(tOff + 6) });
     if (p.fate.kind === "stuck_at_payout" || p.fate.kind === "in_flight") return;
@@ -272,7 +334,9 @@ export function generateDemo(seed = 20261217): DemoDataset {
       return;
     }
     emit({ ...recipient, stage: "recipient_institution", status: "succeeded", occurred_at: t(tOff + 110) });
-    const credited = opts.creditShortfallPct ? toDecimalString({ amount: fromDecimalString(localAmt, localCur).amount - percentageOf(fromDecimalString(localAmt, localCur), opts.creditShortfallPct * 100).amount, currency: localCur }) : localAmt;
+    const credited = opts.creditShortfallPct
+      ? toDecimalString({ amount: fromDecimalString(localAmt, localCur).amount - percentageOf(fromDecimalString(localAmt, localCur), opts.creditShortfallPct * 100).amount, currency: localCur })
+      : localAmt;
     emit({ ...recipient, stage: "recipient_credit", status: "succeeded", occurred_at: t(tOff + 150), amount: credited });
   };
 
@@ -330,7 +394,22 @@ export function generateDemo(seed = 20261217): DemoDataset {
     const payout = events.find((e) => e.payment_id === id && e.stage === "payout_instruction" && e.status === "succeeded");
     if (credit && payout) {
       const shortfall = toDecimalString({ amount: fromDecimalString(String(payout.amount), "NGN").amount - fromDecimalString(String(credit.amount), "NGN").amount, currency: "NGN" });
-      emit({ payment_id: id, provider: "Provider A", provider_ref: payout.provider_ref, corridor: "US-NG", route: "fiat_payout", network: "NIP", service: "payout-orchestrator", stage: "reversal", status: "succeeded", occurred_at: d("10:15"), amount: shortfall, currency: "NGN", error_code: "PARTIAL_CREDIT_RETURNED", error_message: "Recipient bank returned the uncredited portion" });
+      emit({
+        payment_id: id,
+        provider: "Provider A",
+        provider_ref: payout.provider_ref,
+        corridor: "US-NG",
+        route: "fiat_payout",
+        network: "NIP",
+        service: "payout-orchestrator",
+        stage: "reversal",
+        status: "succeeded",
+        occurred_at: d("10:15"),
+        amount: shortfall,
+        currency: "NGN",
+        error_code: "PARTIAL_CREDIT_RETURNED",
+        error_message: "Recipient bank returned the uncredited portion",
+      });
       post(id, "customer_balances:NGN", "credit", shortfall, "NGN", "reversal", d("10:16"));
     }
   }
@@ -338,11 +417,47 @@ export function generateDemo(seed = 20261217): DemoDataset {
   const changes: Row[] = [
     { change_id: "deploy-ledger-service-5.2.0", kind: "deployment", service: "ledger-service", version: "5.2.0", title: "Deploy ledger-service 5.2.0", occurred_at: d("09:30"), author: "j.mensah" },
     { change_id: "deploy-fx-quotes-1.8.3", kind: "deployment", service: "fx-quotes", version: "1.8.3", title: "Deploy fx-quotes 1.8.3 (quote cache TTL)", occurred_at: d("12:40"), author: "s.patel" },
-    { change_id: "commit-a1b9c4e", kind: "commit", service: DEMO_DEPLOY.service, version: DEMO_DEPLOY.version, title: "a1b9c4e Acknowledge payout webhooks in batches of 50", occurred_at: d("11:05"), author: "a.okafor", jira_key: "DEMO-412" },
-    { change_id: "pr-1287", kind: "pull_request", service: DEMO_DEPLOY.service, version: DEMO_DEPLOY.version, title: "#1287 Batch webhook acknowledgements for Provider A payout events", occurred_at: d("11:20"), author: "a.okafor", jira_key: "DEMO-412" },
+    {
+      change_id: "commit-a1b9c4e",
+      kind: "commit",
+      service: DEMO_DEPLOY.service,
+      version: DEMO_DEPLOY.version,
+      title: "a1b9c4e Acknowledge payout webhooks in batches of 50",
+      occurred_at: d("11:05"),
+      author: "a.okafor",
+      jira_key: "DEMO-412",
+    },
+    {
+      change_id: "pr-1287",
+      kind: "pull_request",
+      service: DEMO_DEPLOY.service,
+      version: DEMO_DEPLOY.version,
+      title: "#1287 Batch webhook acknowledgements for Provider A payout events",
+      occurred_at: d("11:20"),
+      author: "a.okafor",
+      jira_key: "DEMO-412",
+    },
     { change_id: "build-882", kind: "build", service: DEMO_DEPLOY.service, version: DEMO_DEPLOY.version, title: "provider-a-webhooks build #882 passed", occurred_at: d("13:50"), author: "ci" },
-    { change_id: "deploy-payout-orchestrator-7.4.0", kind: "deployment", service: "payout-orchestrator", version: "7.4.0", title: "Deploy payout-orchestrator 7.4.0 (retry policy tuning)", occurred_at: d("13:15"), author: "l.adeyemi", jira_key: "DEMO-405" },
-    { change_id: "deploy-provider-a-webhooks-2.14.0", kind: "deployment", service: DEMO_DEPLOY.service, version: DEMO_DEPLOY.version, title: `Deploy ${DEMO_DEPLOY.service} ${DEMO_DEPLOY.version} (87.5% of instances)`, occurred_at: DEMO_DEPLOY.at, author: "a.okafor", jira_key: "DEMO-412" },
+    {
+      change_id: "deploy-payout-orchestrator-7.4.0",
+      kind: "deployment",
+      service: "payout-orchestrator",
+      version: "7.4.0",
+      title: "Deploy payout-orchestrator 7.4.0 (retry policy tuning)",
+      occurred_at: d("13:15"),
+      author: "l.adeyemi",
+      jira_key: "DEMO-405",
+    },
+    {
+      change_id: "deploy-provider-a-webhooks-2.14.0",
+      kind: "deployment",
+      service: DEMO_DEPLOY.service,
+      version: DEMO_DEPLOY.version,
+      title: `Deploy ${DEMO_DEPLOY.service} ${DEMO_DEPLOY.version} (87.5% of instances)`,
+      occurred_at: DEMO_DEPLOY.at,
+      author: "a.okafor",
+      jira_key: "DEMO-412",
+    },
   ];
 
   return { asOf: DEMO_AS_OF, events, ledger, changes, cohortE, controlE, cohortB2 };

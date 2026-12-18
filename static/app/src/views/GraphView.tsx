@@ -41,7 +41,9 @@ export function GraphCanvas({ graph, height = 620 }: { graph: EvidenceGraph; hei
     const used = new Set(visibleEdges.flatMap((e) => [e.source, e.target]));
     const nodes = graph.nodes.filter((n) => !hiddenNodes.has(n.id) && (used.has(n.id) || graph.edges.length === 0 || n.type === "payment" || n.type === "incident"));
     return [
-      ...nodes.map((n) => ({ data: { id: n.id, label: n.label.length > 42 ? `${n.label.slice(0, 40)}…` : n.label, type: n.type, color: NODE_COLOR[n.type] ?? "#64748b", missing: n.meta.missing ? 1 : 0 } })),
+      ...nodes.map((n) => ({
+        data: { id: n.id, label: n.label.length > 42 ? `${n.label.slice(0, 40)}…` : n.label, type: n.type, color: NODE_COLOR[n.type] ?? "#64748b", missing: n.meta.missing ? 1 : 0 },
+      })),
       ...visibleEdges.map((e) => ({ data: { id: e.id, source: e.source, target: e.target, label: e.relation.replace(/_/g, " "), status: e.status, color: EDGE_COLOR[e.status] } })),
     ];
   }, [graph, show, hideEvents]);
@@ -55,10 +57,28 @@ export function GraphCanvas({ graph, height = 620 }: { graph: EvidenceGraph; hei
       minZoom: 0.15,
       maxZoom: 3,
       style: [
-        { selector: "node", style: { "background-color": "data(color)", label: "data(label)", color: "#cbd5e1", "font-size": 9, "text-valign": "bottom", "text-margin-y": 4, width: 18, height: 18, "text-wrap": "ellipsis", "text-max-width": "140px", "border-width": 0 } },
+        {
+          selector: "node",
+          style: {
+            "background-color": "data(color)",
+            label: "data(label)",
+            color: "#cbd5e1",
+            "font-size": 9,
+            "text-valign": "bottom",
+            "text-margin-y": 4,
+            width: 18,
+            height: 18,
+            "text-wrap": "ellipsis",
+            "text-max-width": "140px",
+            "border-width": 0,
+          },
+        },
         { selector: "node[type = 'payment'], node[type = 'incident']", style: { width: 30, height: 30, "font-size": 11, "font-weight": 600, color: "#e6e9f2" } },
         { selector: "node[missing = 1]", style: { "background-opacity": 0.15, "border-width": 1.5, "border-style": "dashed", "border-color": "#94a3b8" } },
-        { selector: "edge", style: { width: 1.4, "line-color": "data(color)", "target-arrow-color": "data(color)", "target-arrow-shape": "triangle", "arrow-scale": 0.7, "curve-style": "bezier", opacity: 0.85 } },
+        {
+          selector: "edge",
+          style: { width: 1.4, "line-color": "data(color)", "target-arrow-color": "data(color)", "target-arrow-shape": "triangle", "arrow-scale": 0.7, "curve-style": "bezier", opacity: 0.85 },
+        },
         { selector: "edge[status = 'suggested']", style: { "line-style": "dashed", width: 2.2 } },
         { selector: "edge[status = 'unresolved']", style: { "line-style": "dotted" } },
         { selector: ":selected", style: { "border-width": 3, "border-color": "#ffffff", "line-color": "#ffffff", "target-arrow-color": "#ffffff" } },
@@ -87,7 +107,14 @@ export function GraphCanvas({ graph, height = 620 }: { graph: EvidenceGraph; hei
       <div ref={ref} style={{ position: "absolute", inset: 0 }} aria-label="Evidence graph" role="img" />
       <div className="graph-tools">
         {STATUSES.map((s) => (
-          <button type="button" key={s} className={`btn btn-sm ${show[s] ? "" : "faint"}`} aria-pressed={show[s]} onClick={() => setShow({ ...show, [s]: !show[s] })} style={{ borderColor: show[s] ? EDGE_COLOR[s] : undefined }}>
+          <button
+            type="button"
+            key={s}
+            className={`btn btn-sm ${show[s] ? "" : "faint"}`}
+            aria-pressed={show[s]}
+            onClick={() => setShow({ ...show, [s]: !show[s] })}
+            style={{ borderColor: show[s] ? EDGE_COLOR[s] : undefined }}
+          >
             {s} {counts[s]}
           </button>
         ))}
@@ -189,7 +216,12 @@ export function GraphView({ kind, id }: { kind?: "payment" | "incident"; id?: st
           </label>
           <label className="field" style={{ flex: 1 }}>
             or a payment id
-            <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="PMT-…" onKeyDown={(e) => e.key === "Enter" && ref.trim() && go(`graph/payment/${encodeURIComponent(ref.trim())}`)} />
+            <input
+              value={ref}
+              onChange={(e) => setRef(e.target.value)}
+              placeholder="PMT-…"
+              onKeyDown={(e) => e.key === "Enter" && ref.trim() && go(`graph/payment/${encodeURIComponent(ref.trim())}`)}
+            />
           </label>
           <button type="button" className="btn" disabled={!ref.trim()} onClick={() => go(`graph/payment/${encodeURIComponent(ref.trim())}`)}>
             Show

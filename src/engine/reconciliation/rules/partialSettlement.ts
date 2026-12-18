@@ -4,7 +4,7 @@ import type { ReconciliationRule } from "../rule";
 export const partialSettlement: ReconciliationRule = {
   id: "partial_settlement",
   name: "Partial settlement",
-  description: "The recipient was credited less than the payout instruction.",
+  description: "The recipient was credited a different amount than the payout instruction: less (partial) or more (overcredit).",
   determinism: "deterministic",
   procedure: [
     "Confirm the credited amount with the recipient institution's statement or the provider.",
@@ -17,16 +17,18 @@ export const partialSettlement: ReconciliationRule = {
     const credited = creditLeg?.state === "succeeded" ? creditLeg.amount : undefined;
     if (!instructed || !credited || instructed.currency !== credited.currency) return [];
     const diff = sub(fromJSON(instructed), fromJSON(credited));
-    if (diff.amount <= 0n) return [];
+    if (diff.amount === 0n) return [];
+    const over = diff.amount < 0n;
+    const gap = over ? sub(fromJSON(credited), fromJSON(instructed)) : diff;
     return [
       {
-        key: "credit",
-        title: "Recipient credited less than instructed",
-        severity: "high",
+        key: over ? "overcredit" : "credit",
+        title: over ? "Recipient credited more than instructed" : "Recipient credited less than instructed",
+        severity: over ? "critical" : "high",
         expected: `${toDecimalString(fromJSON(instructed))} ${instructed.currency} credited`,
         observed: `${toDecimalString(fromJSON(credited))} ${credited.currency} credited`,
-        difference: `${toDecimalString(diff)} ${diff.currency} short`,
-        differenceAmount: toJSON(diff),
+        difference: `${toDecimalString(gap)} ${gap.currency} ${over ? "over" : "short"}`,
+        differenceAmount: toJSON(gap),
         sourceRecordIds: payment.events.filter((e) => !e.duplicateOf && (e.stage === "payout_instruction" || e.stage === "recipient_credit")).map((e) => e.eventId),
         explanation: "Credited amount is compared with the payout instruction amount in the same currency.",
       },

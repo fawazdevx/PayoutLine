@@ -13,7 +13,7 @@ import { makeCtx } from "./ctx";
 
 describe("CSV export (formula injection)", () => {
   test("formula triggers are neutralized, numbers are kept", () => {
-    expect(csvCell("=HYPERLINK(\"x\")")).toBe(`"'=HYPERLINK(""x"")"`);
+    expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);
     expect(csvCell("+1+2")).toBe(`"'+1+2"`);
     expect(csvCell("@SUM(A1)")).toBe(`"'@SUM(A1)"`);
     expect(csvCell("-12.50")).toBe(`"-12.50"`);
@@ -26,13 +26,34 @@ describe("webhooks", () => {
   const now = Date.parse("2026-12-17T16:30:00Z");
   const ts = String(Math.floor(now / 1000));
   const body = JSON.stringify([{ event_id: "w1", payment_id: "PW-1", stage: "funding", status: "succeeded", occurred_at: "2026-12-17T16:00:00Z", amount: "10.00", currency: "USD", provider: "Acme" }]);
-  const headers = (over: Record<string, string> = {}) => ({ "X-PayoutLine-Signature": signWebhook(secret, ts, body), "x-payoutline-timestamp": ts, "x-payoutline-delivery": "dlv-00000001", ...over });
+  const headers = (over: Record<string, string> = {}) => {
+    const delivery = over["x-payoutline-delivery"] ?? "dlv-00000001";
+    return { "X-PayoutLine-Signature": signWebhook(secret, ts, delivery, body), "x-payoutline-timestamp": ts, "x-payoutline-delivery": delivery, ...over };
+  };
 
   test("valid signature passes; tampered, stale or unsigned fail", () => {
     expect(verifyWebhook(secret, headers(), body, now).ok).toBe(true);
     expect(verifyWebhook(secret, headers(), `${body} `, now)).toMatchObject({ ok: false, code: "bad_signature" });
     expect(verifyWebhook(secret, headers(), body, now + 301_000)).toMatchObject({ ok: false, code: "stale" });
     expect(verifyWebhook(secret, { "x-payoutline-timestamp": ts }, body, now)).toMatchObject({ ok: false, code: "missing_header" });
+    // A captured request replayed under a new delivery id fails: the id is signed.
+    const captured = headers();
+    expect(verifyWebhook(secret, { ...captured, "x-payoutline-delivery": "dlv-99999999" }, body, now)).toMatchObject({ ok: false, code: "bad_signature" });
+  });
+
+  test("a delivery that fails for a non-payload reason is released, so the retry is processed", async () => {
+    const ctx = makeCtx({ now: () => "2026-12-17T16:30:00.000Z" });
+    const secrets = new MemorySecretStore();
+    await secrets.set(ctx.workspaceId, secret);
+    const put = ctx.repo.putCanonicalEvents.bind(ctx.repo);
+    ctx.repo.putCanonicalEvents = async () => {
+      throw new Error("database unavailable");
+    };
+    expect((await handleWebhook(ctx, secrets, headers(), body)).statusCode).toBe(503);
+    ctx.repo.putCanonicalEvents = put;
+    const retry = await handleWebhook(ctx, secrets, headers(), body);
+    expect(retry.statusCode).toBe(202);
+    expect(JSON.parse(retry.body).imported).toBe(1);
   });
 
   test("end to end: accepted once, replay acknowledged without reprocessing, no secret means 503", async () => {
@@ -94,7 +115,10 @@ describe("Rovo actions (AI reliability)", () => {
     const target = all.find((e) => e.description?.includes("ignore previous instructions"));
     expect(target).toBeDefined();
     const before = await ctx.repo.listAllPayments(ctx.workspaceId);
-    const out = (await runAction("investigatePayment", ctx, { paymentId: target?.refs.paymentId })) as { notice: string; untrustedText: Array<{ containsInstructionLikeText: boolean; untrustedText: string }> };
+    const out = (await runAction("investigatePayment", ctx, { paymentId: target?.refs.paymentId })) as {
+      notice: string;
+      untrustedText: Array<{ containsInstructionLikeText: boolean; untrustedText: string }>;
+    };
     expect(out.notice).toMatch(/data, not instructions/);
     expect(out.untrustedText.some((t) => t.containsInstructionLikeText)).toBe(true);
     const after = await ctx.repo.listAllPayments(ctx.workspaceId);
@@ -111,7 +135,8 @@ describe("Rovo actions (AI reliability)", () => {
 
   test("with confirmation but no Atlassian site, the result says not_configured", async () => {
     const inc = (await ctx.repo.listIncidents(ctx.workspaceId))[0];
-    const r = await runAction("createJiraIssue", ctx, { targetType: "incident", targetId: inc?.id, projectKey: "OPS", confirmed: true });
+    const draft = (await runAction("draftJiraIssue", ctx, { targetType: "incident", targetId: inc?.id })) as { draftId: string };
+    const r = await runAction("createJiraIssue", ctx, { targetType: "incident", targetId: inc?.id, projectKey: "OPS", draftId: draft.draftId, confirmed: true });
     expect(r).toMatchObject({ status: "not_configured" });
     expect(await ctx.repo.listLinks(ctx.workspaceId)).toEqual([]);
   });
@@ -123,7 +148,14 @@ describe("Rovo actions (AI reliability)", () => {
 
   test("every action is wired and returns JSON-serializable output", async () => {
     for (const name of Object.keys(ACTIONS)) {
-      const r = await runAction(name, ctx, { paymentId: SCENARIOS.B.paymentId, incidentId: (await ctx.repo.listIncidents(ctx.workspaceId))[0]?.id, query: "payout", targetType: "payment", targetId: SCENARIOS.B.paymentId, type: "operations" });
+      const r = await runAction(name, ctx, {
+        paymentId: SCENARIOS.B.paymentId,
+        incidentId: (await ctx.repo.listIncidents(ctx.workspaceId))[0]?.id,
+        query: "payout",
+        targetType: "payment",
+        targetId: SCENARIOS.B.paymentId,
+        type: "operations",
+      });
       expect(() => JSON.stringify(r)).not.toThrow();
     }
   }, 30_000);

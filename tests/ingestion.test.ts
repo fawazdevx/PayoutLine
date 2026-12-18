@@ -9,7 +9,7 @@ const CSV = [
   "e2,P-1,authorization,succeeded,2026-12-17T10:00:05+01:00,100.00,USD,Acme,",
   "e3,P-1,payout_instruction,pending,2026-12-17 10:01:00,100.00,USD,Acme,",
   "e4,P-1,funding,succeeded,2026-12-17T10:00:00Z,1.005,USD,Acme,",
-  "e5,P-1,funding,succeeded,2026-12-17T10:00:00Z,12.00,USD,Acme,=HYPERLINK(\"http://x\")",
+  'e5,P-1,funding,succeeded,2026-12-17T10:00:00Z,12.00,USD,Acme,=HYPERLINK("http://x")',
 ].join("\n");
 
 describe("file parsing", () => {
@@ -19,7 +19,7 @@ describe("file parsing", () => {
     expect(r.columns[0]).toBe("event_id");
   });
   test("JSON array and JSONL", () => {
-    expect(parseFile("x.json", JSON.stringify([{ a: 1, b: { c: 2 } }])).rows[0]?.values["b.c"]).toBe(2);
+    expect(parseFile("x.json", JSON.stringify([{ a: 1, b: { c: 2 } }])).rows[0]?.values["b.c"]).toBe("2"); // numbers keep their exact source text
     expect(parseFile("x.jsonl", '{"a":1}\n{"a":2}\n').rows.length).toBe(2);
   });
   test("binary and oversized content are rejected", () => {

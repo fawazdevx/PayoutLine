@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import type { CanonicalEvent } from "../src/domain/types";
 import { DEFAULT_RECON_CONFIG, type LedgerEntry, type ReconciliationConfig, type RuleId } from "../src/domain/types";
 import { RULES, runReconciliation } from "../src/engine/reconciliation";
 import { reconstructAll } from "../src/engine/spine/reconstruct";
 import { ev, healthyPayout, T } from "./helpers";
-import type { CanonicalEvent } from "../src/domain/types";
 
 const ASOF = T("14:00");
 
@@ -17,7 +17,19 @@ function rules(events: CanonicalEvent[], ledger: LedgerEntry[] = [], config?: Re
 }
 
 function led(paymentRef: string, entryRef: string, direction: "debit" | "credit", amount: string, currency: string, entryType: LedgerEntry["entryType"], account = "payouts"): LedgerEntry {
-  return { id: `led_${entryRef}`, workspaceId: "ws1", paymentRef, entryRef, account, direction, amount: { amount, currency }, entryType, postedAt: T("10:05"), rawEventId: `raw_${entryRef}`, demo: false };
+  return {
+    id: `led_${entryRef}`,
+    workspaceId: "ws1",
+    paymentRef,
+    entryRef,
+    account,
+    direction,
+    amount: { amount, currency },
+    entryType,
+    postedAt: T("10:05"),
+    rawEventId: `raw_${entryRef}`,
+    demo: false,
+  };
 }
 
 const balancedLedger = (pid: string) => [
@@ -75,7 +87,10 @@ describe("individual rules", () => {
     const auth = evs[1];
     if (auth) auth.amount = { amount: "9900", currency: "USD" };
     const r = run(evs);
-    const diffs = r.findings.filter((x) => x.ruleId === "amount_mismatch").map((x) => x.differenceAmount?.amount).sort();
+    const diffs = r.findings
+      .filter((x) => x.ruleId === "amount_mismatch")
+      .map((x) => x.differenceAmount?.amount)
+      .sort();
     // funding→authorization is 100 short; authorization→ledger is 100 over.
     expect(diffs).toEqual(["-100", "100"]);
     expect(rules(healthyPayout("D2"))).not.toContain("amount_mismatch");

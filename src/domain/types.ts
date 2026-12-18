@@ -5,16 +5,7 @@ export type WorkspaceId = string;
 
 /* ------------------------------------------------------------ lifecycle -- */
 
-export const MAIN_STAGES = [
-  "funding",
-  "authorization",
-  "ledger_reservation",
-  "fx_conversion",
-  "stablecoin_settlement",
-  "payout_instruction",
-  "recipient_institution",
-  "recipient_credit",
-] as const;
+export const MAIN_STAGES = ["funding", "authorization", "ledger_reservation", "fx_conversion", "stablecoin_settlement", "payout_instruction", "recipient_institution", "recipient_credit"] as const;
 
 export const AUX_STAGES = ["reversal", "return", "fee"] as const;
 
@@ -49,28 +40,11 @@ export type EventStatus = (typeof EVENT_STATUSES)[number];
 export const ROUTES: Record<string, { label: string; stages: MainStage[] }> = {
   fiat_payout: {
     label: "Fiat cross-border payout",
-    stages: [
-      "funding",
-      "authorization",
-      "ledger_reservation",
-      "fx_conversion",
-      "payout_instruction",
-      "recipient_institution",
-      "recipient_credit",
-    ],
+    stages: ["funding", "authorization", "ledger_reservation", "fx_conversion", "payout_instruction", "recipient_institution", "recipient_credit"],
   },
   stablecoin_payout: {
     label: "Stablecoin-settled payout",
-    stages: [
-      "funding",
-      "authorization",
-      "ledger_reservation",
-      "fx_conversion",
-      "stablecoin_settlement",
-      "payout_instruction",
-      "recipient_institution",
-      "recipient_credit",
-    ],
+    stages: ["funding", "authorization", "ledger_reservation", "fx_conversion", "stablecoin_settlement", "payout_instruction", "recipient_institution", "recipient_credit"],
   },
   domestic_payout: {
     label: "Domestic payout",
@@ -229,35 +203,11 @@ export interface EngineeringChange {
 
 /* ------------------------------------------------------------- derived -- */
 
-export type PaymentState =
-  | "completed"
-  | "in_flight"
-  | "stuck"
-  | "failed"
-  | "partially_completed"
-  | "reversed"
-  | "returned"
-  | "unverified";
+export type PaymentState = "completed" | "in_flight" | "stuck" | "failed" | "partially_completed" | "reversed" | "returned" | "unverified";
 
-export const PAYMENT_STATES: PaymentState[] = [
-  "completed",
-  "in_flight",
-  "stuck",
-  "failed",
-  "partially_completed",
-  "reversed",
-  "returned",
-  "unverified",
-];
+export const PAYMENT_STATES: PaymentState[] = ["completed", "in_flight", "stuck", "failed", "partially_completed", "reversed", "returned", "unverified"];
 
-export const PROBLEM_STATES: ReadonlySet<PaymentState> = new Set([
-  "stuck",
-  "failed",
-  "partially_completed",
-  "reversed",
-  "returned",
-  "unverified",
-]);
+export const PROBLEM_STATES: ReadonlySet<PaymentState> = new Set(["stuck", "failed", "partially_completed", "reversed", "returned", "unverified"]);
 
 export type LegState = "pending" | "succeeded" | "failed" | "reversed" | "returned";
 
@@ -269,6 +219,7 @@ export type SpineFlagCode =
   | "missing_stage"
   | "success_without_downstream"
   | "reversal_after_settlement"
+  | "overcredit"
   | "conflicting_payment_ids"
   | "unexpected_transition"
   | "stale";
@@ -465,16 +416,7 @@ export interface ReconciliationRun {
 
 /* ------------------------------------------------------------- incidents -- */
 
-export type CohortAttribute =
-  | "provider"
-  | "corridor"
-  | "endpoint"
-  | "webhookProcessor"
-  | "route"
-  | "errorSignature"
-  | "integrationVersion"
-  | "network"
-  | "timeWindow";
+export type CohortAttribute = "provider" | "corridor" | "endpoint" | "webhookProcessor" | "route" | "errorSignature" | "integrationVersion" | "network" | "timeWindow";
 
 export interface AttributeStat {
   attribute: CohortAttribute;
@@ -531,14 +473,7 @@ export interface ExposureLine {
   paymentIds: string[];
 }
 
-export type ExposureCategory =
-  | "confirmed_failed"
-  | "unresolved"
-  | "potential_duplicate"
-  | "pending_payout"
-  | "returned"
-  | "reversed"
-  | "unverified_settlement";
+export type ExposureCategory = "confirmed_failed" | "unresolved" | "potential_duplicate" | "pending_payout" | "returned" | "reversed" | "unverified_settlement";
 
 export interface Exposure {
   lines: ExposureLine[];

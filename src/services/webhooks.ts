@@ -1,5 +1,6 @@
+import { ParseError } from "../ingestion/parse";
 import { verifyWebhook } from "../security/webhook";
-import type { ServiceContext } from "./context";
+import { type ServiceContext, ServiceError } from "./context";
 import { executeImport } from "./ingestion";
 import type { SecretStore } from "./settings";
 
@@ -13,9 +14,11 @@ export interface WebhookResponse {
 const reply = (statusCode: number, body: Record<string, unknown>): WebhookResponse => ({ statusCode, body: JSON.stringify(body) });
 
 /**
- * Signed provider-event webhook. The signature authenticates the sender; the
- * delivery id is recorded so a replayed delivery is acknowledged without
- * being processed twice, and event ids make re-sent events idempotent.
+ * Signed provider-event webhook. The signature (over timestamp, delivery id and
+ * body) authenticates the sender; the delivery id is claimed so a replayed
+ * delivery is acknowledged without being processed twice, and released again
+ * if processing fails for a reason other than the payload, so a retry works.
+ * Event ids make re-sent events idempotent. Amounts are major units.
  * Payloads are data: nothing in them is ever executed or followed.
  */
 export async function handleWebhook(ctx: ServiceContext, secrets: SecretStore, headers: Record<string, string | string[] | undefined>, body: string): Promise<WebhookResponse> {
@@ -29,8 +32,20 @@ export async function handleWebhook(ctx: ServiceContext, secrets: SecretStore, h
   try {
     const system: ServiceContext = { ...ctx, accountId: "system:webhook", isSiteAdmin: true };
     const res = await executeImport(system, { fileName: `webhook-${check.deliveryId}.json`, content: body, kind: "webhook", sourceName: "Signed webhook" });
-    return reply(202, { status: "accepted", deliveryId: check.deliveryId, imported: res.job.imported, duplicates: res.job.duplicates, rejected: res.job.rejected, errors: res.job.errors.slice(0, 20) });
+    return reply(202, {
+      status: "accepted",
+      deliveryId: check.deliveryId,
+      imported: res.job.imported,
+      duplicates: res.job.duplicates,
+      rejected: res.job.rejected,
+      errors: res.job.errors.slice(0, 20),
+    });
   } catch (e) {
-    return reply(400, { error: "invalid_payload", message: e instanceof Error ? e.message : "Invalid payload" });
+    if (e instanceof ParseError || (e instanceof ServiceError && e.code === "invalid")) {
+      return reply(400, { error: "invalid_payload", message: e.message });
+    }
+    await ctx.repo.forgetDelivery(ctx.workspaceId, check.deliveryId);
+    console.error("webhook processing failed", e);
+    return reply(503, { error: "temporarily_unavailable", message: "Processing failed; retry this delivery." });
   }
 }

@@ -15,17 +15,7 @@ import type {
   WorkspaceSettings,
 } from "../domain/types";
 import { SEVERITY_RANK } from "../domain/types";
-import {
-  clampPage,
-  type FindingQuery,
-  type Decision,
-  type Page,
-  type PaymentQuery,
-  type PaymentSummary,
-  type Repository,
-  searchText,
-  toSummary,
-} from "./repository";
+import { clampPage, type Decision, type FindingQuery, type Page, type PaymentQuery, type PaymentSummary, type Repository, searchText, toSummary } from "./repository";
 
 interface WorkspaceData {
   sources: Map<string, DataSource>;
@@ -91,7 +81,10 @@ export class MemoryRepository implements Repository {
     this.ws(job.workspaceId).jobs.set(job.id, clone(job));
   }
   async listImportJobs(ws: string, limit = 50) {
-    return [...this.ws(ws).jobs.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, limit).map(clone);
+    return [...this.ws(ws).jobs.values()]
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+      .slice(0, limit)
+      .map(clone);
   }
 
   async insertRawEvents(ws: string, raws: RawEvent[]) {
@@ -107,7 +100,10 @@ export class MemoryRepository implements Repository {
   }
   async getRawEvents(ws: string, ids: string[]) {
     const d = this.ws(ws);
-    return ids.map((id) => d.raw.get(id)).filter((r): r is RawEvent => !!r).map(clone);
+    return ids
+      .map((id) => d.raw.get(id))
+      .filter((r): r is RawEvent => !!r)
+      .map(clone);
   }
 
   async listRawEventsByJob(ws: string, jobId: string) {
@@ -131,7 +127,10 @@ export class MemoryRepository implements Repository {
   }
   async getCanonicalEvents(ws: string, ids: string[]) {
     const d = this.ws(ws);
-    return ids.map((id) => d.events.get(id)).filter((e): e is CanonicalEvent => !!e).map(clone);
+    return ids
+      .map((id) => d.events.get(id))
+      .filter((e): e is CanonicalEvent => !!e)
+      .map(clone);
   }
 
   async putLedgerEntries(ws: string, entries: LedgerEntry[]) {
@@ -160,7 +159,10 @@ export class MemoryRepository implements Repository {
   }
   async getPayments(ws: string, ids: string[]) {
     const d = this.ws(ws);
-    return ids.map((id) => d.payments.get(id)).filter((p): p is Payment => !!p).map(clone);
+    return ids
+      .map((id) => d.payments.get(id))
+      .filter((p): p is Payment => !!p)
+      .map(clone);
   }
   async listAllPayments(ws: string) {
     return [...this.ws(ws).payments.values()].map(clone);
@@ -223,7 +225,10 @@ export class MemoryRepository implements Repository {
     return r ? clone(r) : undefined;
   }
   async listRuns(ws: string, limit = 20) {
-    return [...this.ws(ws).runs].sort((a, b) => (a.completedAt < b.completedAt ? 1 : -1)).slice(0, limit).map(clone);
+    return [...this.ws(ws).runs]
+      .sort((a, b) => (a.completedAt < b.completedAt ? 1 : -1))
+      .slice(0, limit)
+      .map(clone);
   }
   async queryFindings(ws: string, q: FindingQuery) {
     const rows = [...this.ws(ws).findings.values()]
@@ -293,7 +298,10 @@ export class MemoryRepository implements Repository {
     return r ? clone(r) : undefined;
   }
   async listReports(ws: string, limit = 50) {
-    return [...this.ws(ws).reports.values()].sort((a, b) => (a.generatedAt < b.generatedAt ? 1 : -1)).slice(0, limit).map(clone);
+    return [...this.ws(ws).reports.values()]
+      .sort((a, b) => (a.generatedAt < b.generatedAt ? 1 : -1))
+      .slice(0, limit)
+      .map(clone);
   }
 
   async recordDelivery(ws: string, deliveryId: string, at: string) {
@@ -301,6 +309,10 @@ export class MemoryRepository implements Repository {
     if (d.deliveries.has(deliveryId)) return false;
     d.deliveries.set(deliveryId, at);
     return true;
+  }
+
+  async forgetDelivery(ws: string, deliveryId: string) {
+    this.ws(ws).deliveries.delete(deliveryId);
   }
 
   async getMeta(ws: string, key: string) {

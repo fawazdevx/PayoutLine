@@ -7,6 +7,7 @@
  */
 import Ajv from "ajv";
 import { parse } from "yaml";
+
 const schema = await Bun.file("node_modules/@forge/manifest/out/schema/manifest-schema.json").json();
 
 const manifest = parse(await Bun.file("manifest.yml").text());
@@ -38,7 +39,8 @@ for (const mcp of modules["rovo:mcp"] ?? []) {
     else if (a.actionVerb !== "GET") problems.push(`mcp ${mcp.key}: ${k} is ${a.actionVerb}; MCP tools must be read-only (GET)`);
   }
 }
-for (const m of [...(modules["jira:globalPage"] ?? []), ...(modules["jira:issuePanel"] ?? [])]) if (m.resolver?.function && !fnKeys.has(m.resolver.function)) problems.push(`${m.key}: unknown resolver function`);
+for (const m of [...(modules["jira:globalPage"] ?? []), ...(modules["jira:issuePanel"] ?? [])])
+  if (m.resolver?.function && !fnKeys.has(m.resolver.function)) problems.push(`${m.key}: unknown resolver function`);
 
 if (problems.length) {
   console.error(`manifest: ${problems.length} problem(s)\n${problems.map((p) => `  - ${p}`).join("\n")}`);

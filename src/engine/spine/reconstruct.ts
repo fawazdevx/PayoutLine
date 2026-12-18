@@ -1,4 +1,4 @@
-import { fromJSON, type MoneyJSON, cmp } from "../../domain/money";
+import { cmp, fromJSON, type MoneyJSON } from "../../domain/money";
 import { minutesBetween } from "../../domain/time";
 import {
   type CanonicalEvent,
@@ -388,7 +388,9 @@ export function reconstructPayment(groupEvents: CanonicalEvent[], asOf: string, 
   if (reversedEvent) {
     state = "reversed";
     stateReason = `Reversal recorded at ${reversedEvent.occurredAt}${reversalLeg ? "" : ` (${reversedEvent.stage} reported status reversed)`}`;
-    const settled = live.some((e) => e.status === "succeeded" && (e.stage === "stablecoin_settlement" || e.stage === "payout_instruction" || e.stage === "recipient_credit") && e.occurredAt <= reversedEvent.occurredAt);
+    const settled = live.some(
+      (e) => e.status === "succeeded" && (e.stage === "stablecoin_settlement" || e.stage === "payout_instruction" || e.stage === "recipient_credit") && e.occurredAt <= reversedEvent.occurredAt,
+    );
     if (settled) {
       flags.push({ code: "reversal_after_settlement", message: "Funds were reversed after settlement evidence was recorded", eventIds: [reversedEvent.id] });
     }
@@ -400,6 +402,10 @@ export function reconstructPayment(groupEvents: CanonicalEvent[], asOf: string, 
     if (creditedAmount && instructed && creditedAmount.currency === instructed.currency && cmp(fromJSON(creditedAmount), fromJSON(instructed)) < 0) {
       state = "partially_completed";
       stateReason = `Recipient credited ${creditedAmount.amount} of ${instructed.amount} minor units of ${instructed.currency}`;
+    } else if (creditedAmount && instructed && creditedAmount.currency === instructed.currency && cmp(fromJSON(creditedAmount), fromJSON(instructed)) > 0) {
+      state = "completed";
+      stateReason = `All stages reached, but the recipient was credited ${creditedAmount.amount} against ${instructed.amount} minor units of ${instructed.currency} instructed (overcredit)`;
+      flags.push({ code: "overcredit", message: stateReason, eventIds: live.filter((e) => e.stage === "recipient_credit" || e.stage === "payout_instruction").map((e) => e.id) });
     } else {
       state = "completed";
       stateReason = "All expected stages verified";
@@ -440,7 +446,7 @@ export function reconstructPayment(groupEvents: CanonicalEvent[], asOf: string, 
     errorSignature = `${ev?.stage}:failed:${ev?.errorCode ?? "unspecified"}`;
   } else if (state === "stuck") errorSignature = `${lastLive?.stage}:${lastLive?.status}:no_progress`;
   else if (state === "unverified") errorSignature = `${furthestStage}:succeeded:no_downstream_confirmation`;
-  else if (state === "reversed") errorSignature = "reversal:after_settlement";
+  else if (state === "reversed") errorSignature = flags.some((x) => x.code === "reversal_after_settlement") ? "reversal:after_settlement" : "reversal:before_settlement";
   else if (state === "returned") errorSignature = "return:returned";
   else if (state === "partially_completed") errorSignature = "recipient_credit:partial";
 
@@ -491,9 +497,7 @@ export function reconstructPayment(groupEvents: CanonicalEvent[], asOf: string, 
     creditedAmount,
     state,
     stateReason,
-    lastVerifiedEvent: lastVerified
-      ? { eventId: lastVerified.id, stage: lastVerified.stage, status: lastVerified.status, occurredAt: lastVerified.occurredAt }
-      : undefined,
+    lastVerifiedEvent: lastVerified ? { eventId: lastVerified.id, stage: lastVerified.stage, status: lastVerified.status, occurredAt: lastVerified.occurredAt } : undefined,
     completeness: {
       present: expectedStages.length - missingStages.length,
       expected: expectedStages.length,

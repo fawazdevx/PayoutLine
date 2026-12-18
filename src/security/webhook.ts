@@ -5,13 +5,14 @@ export const TIMESTAMP_HEADER = "x-payoutline-timestamp";
 export const DELIVERY_HEADER = "x-payoutline-delivery";
 export const MAX_SKEW_SECONDS = 300;
 
-export type WebhookCheck =
-  | { ok: true; deliveryId: string }
-  | { ok: false; status: 400 | 401 | 409; code: "missing_header" | "bad_timestamp" | "stale" | "bad_signature" | "replay"; message: string };
+export type WebhookCheck = { ok: true; deliveryId: string } | { ok: false; status: 400 | 401 | 409; code: "missing_header" | "bad_timestamp" | "stale" | "bad_signature" | "replay"; message: string };
 
-/** HMAC-SHA256 over `${timestamp}.${body}`, hex, sent as `v1=<hex>`. */
-export function signWebhook(secret: string, timestamp: string, body: string): string {
-  return `v1=${createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex")}`;
+/**
+ * HMAC-SHA256 over `${timestamp}.${deliveryId}.${body}`, hex, sent as `v1=<hex>`.
+ * The delivery id is signed so a captured request cannot be replayed under a new one.
+ */
+export function signWebhook(secret: string, timestamp: string, deliveryId: string, body: string): string {
+  return `v1=${createHmac("sha256", secret).update(`${timestamp}.${deliveryId}.${body}`).digest("hex")}`;
 }
 
 function header(headers: Record<string, string | string[] | undefined>, name: string): string | undefined {
@@ -32,7 +33,7 @@ export function verifyWebhook(secret: string, headers: Record<string, string | s
   if (!/^\d{9,11}$/.test(ts)) return { ok: false, status: 400, code: "bad_timestamp", message: "Timestamp must be Unix seconds" };
   if (Math.abs(nowMs / 1000 - Number(ts)) > MAX_SKEW_SECONDS) return { ok: false, status: 401, code: "stale", message: `Timestamp outside the ${MAX_SKEW_SECONDS}s window` };
   if (!/^[A-Za-z0-9._:-]{8,128}$/.test(delivery)) return { ok: false, status: 400, code: "missing_header", message: "Delivery id must be 8–128 safe characters" };
-  const expected = Buffer.from(signWebhook(secret, ts, body));
+  const expected = Buffer.from(signWebhook(secret, ts, delivery, body));
   const got = Buffer.from(sig);
   if (expected.length !== got.length || !timingSafeEqual(expected, got)) return { ok: false, status: 401, code: "bad_signature", message: "Signature does not match" };
   return { ok: true, deliveryId: delivery };

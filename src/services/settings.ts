@@ -49,7 +49,10 @@ function validateRecon(c: Partial<ReconciliationConfig>): ReconciliationConfig {
   return merged;
 }
 
-export async function updateSettings(ctx: ServiceContext, patch: { recon?: Partial<ReconciliationConfig>; defaultRole?: Role; maskCustomerData?: boolean; retentionDays?: number; roles?: Record<string, Role> }) {
+export async function updateSettings(
+  ctx: ServiceContext,
+  patch: { recon?: Partial<ReconciliationConfig>; defaultRole?: Role; maskCustomerData?: boolean; retentionDays?: number; roles?: Record<string, Role> },
+) {
   await requireRole(ctx, "admin");
   const current = await getSettings(ctx);
   const next: WorkspaceSettings = {
@@ -65,7 +68,11 @@ export async function updateSettings(ctx: ServiceContext, patch: { recon?: Parti
   // Never let an admin remove the last admin path: they keep admin explicitly.
   if (next.roles[ctx.accountId] && next.roles[ctx.accountId] !== "admin" && !ctx.isSiteAdmin) throw new ServiceError("invalid", "You cannot remove your own admin role");
   await ctx.repo.saveSettings(ctx.workspaceId, next);
-  await audit(ctx, "settings.updated", "workspace", ctx.workspaceId, { changed: Object.keys(patch) });
+  // Record what changed from what, so a role grant or a loosened tolerance is traceable.
+  const changes = (Object.keys(patch) as Array<keyof WorkspaceSettings>)
+    .filter((k) => JSON.stringify(current[k]) !== JSON.stringify(next[k]))
+    .map((k) => ({ field: k, before: current[k], after: next[k] }));
+  await audit(ctx, "settings.updated", "workspace", ctx.workspaceId, { changed: Object.keys(patch), changes });
   const summary = patch.recon ? await rebuild(ctx, { reason: "settings changed", triggeredBy: ctx.accountId }) : undefined;
   return { settings: next, rebuild: summary };
 }

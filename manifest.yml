@@ -166,7 +166,7 @@ modules:
         targetId: { title: Target id, type: string, required: true, description: Payment or incident id }
         projectKey: { title: Project key, type: string, required: true, description: The Jira project key the user chose }
         issueType: { title: Issue type, type: string, required: false, description: Defaults to Task }
-        summary: { title: Summary, type: string, required: false, description: Overrides the drafted summary }
+        draftId: { title: Draft id, type: string, required: true, description: The draftId returned by draft-jira-issue for the draft the user approved }
         confirmed: { title: Confirmed, type: boolean, required: true, description: True only after the user explicitly approved creating this issue }
 
   sql:
