@@ -119,8 +119,8 @@ describe("#13 #15 Jira and decisions", () => {
     expect((await invoke("createJiraIssue", { ...base, draftId: d.draftId }, ctx, deps)).ok).toBe(true);
     const log = await ctx.repo.listAudit(ctx.workspaceId, 1000);
     expect(log.find((a) => a.action === "settings.updated")).toBeUndefined();
-    await invoke("updateSettings", { defaultRole: "viewer" }, ctx, deps);
+    await invoke("updateSettings", { defaultRole: "analyst" }, ctx, deps);
     const s = (await ctx.repo.listAudit(ctx.workspaceId, 1000)).find((a) => a.action === "settings.updated");
-    expect(JSON.stringify(s?.detail)).toContain('"before":"analyst"');
+    expect(JSON.stringify(s?.detail)).toContain('"before":"viewer"');
   }, 60_000);
 });

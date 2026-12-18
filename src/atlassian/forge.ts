@@ -1,4 +1,16 @@
-import { type AtlassianClient, type CreateIssueInput, type DevArtifact, type IntegrationResult, JIRA_KEY_RE, type JiraIssueRef, type JiraProject, type Runbook, textToAdf } from "./client";
+import {
+  ACCOUNT_ID_RE,
+  type AtlassianClient,
+  type CreateIssueInput,
+  type DevArtifact,
+  type IntegrationResult,
+  JIRA_KEY_RE,
+  type JiraIssueRef,
+  type JiraProject,
+  type JiraUser,
+  type Runbook,
+  textToAdf,
+} from "./client";
 
 export interface HttpLike {
   status: number;
@@ -81,6 +93,39 @@ export class ForgeAtlassianClient implements AtlassianClient {
   private async issueUrl(key: string) {
     const base = await this.siteUrl();
     return base ? `${base}/browse/${key}` : `/browse/${key}`;
+  }
+
+  async searchUsers(query: string, max = 10): Promise<IntegrationResult<JiraUser[]>> {
+    const q = query.trim().slice(0, 100);
+    if (!q) return { status: "empty", reason: "Type a name or email to search", source: "jira" };
+    try {
+      const r = await this.f.jira(`/rest/api/3/user/search?query=${encodeURIComponent(q)}&maxResults=${Math.min(Math.max(max, 1), 20)}`);
+      if (r.status !== 200) return failure(r.status, "jira", "Searching people");
+      const data = arr(await r.json())
+        .map(obj)
+        .filter((u) => s(u.accountType) === "atlassian" && u.active !== false)
+        .map((u) => ({ accountId: s(u.accountId) ?? "", displayName: s(u.displayName) ?? "" }))
+        .filter((u) => u.accountId);
+      return data.length ? { status: "ok", data, source: "jira" } : { status: "empty", reason: `Nobody you can see matches "${q}"`, source: "jira" };
+    } catch (e) {
+      return { status: "error", reason: `Searching people failed: ${(e as Error).message}`, source: "jira" };
+    }
+  }
+
+  async getUsers(accountIds: string[]): Promise<IntegrationResult<JiraUser[]>> {
+    const ids = [...new Set(accountIds)].filter((id) => ACCOUNT_ID_RE.test(id)).slice(0, 50);
+    if (!ids.length) return { status: "empty", reason: "No accounts to look up", source: "jira" };
+    try {
+      const r = await this.f.jira(`/rest/api/3/user/bulk?maxResults=50&${ids.map((id) => `accountId=${encodeURIComponent(id)}`).join("&")}`);
+      if (r.status !== 200) return failure(r.status, "jira", "Reading people");
+      const data = arr(obj(await r.json()).values)
+        .map(obj)
+        .map((u) => ({ accountId: s(u.accountId) ?? "", displayName: s(u.displayName) ?? "" }))
+        .filter((u) => u.accountId);
+      return { status: "ok", data, source: "jira" };
+    } catch (e) {
+      return { status: "error", reason: `Reading people failed: ${(e as Error).message}`, source: "jira" };
+    }
   }
 
   async listProjects(): Promise<IntegrationResult<JiraProject[]>> {

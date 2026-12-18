@@ -2,7 +2,7 @@ import { format, fromJSON, MoneyBag, type MoneyJSON } from "../domain/money";
 import { type ExposureCategory, PAYMENT_STATES, type Payment, type PaymentState, PROBLEM_STATES, SEVERITY_RANK, type Severity } from "../domain/types";
 import { categoryTotals, computeExposure, EXPOSURE_LABEL } from "../engine/exposure";
 import { incidentGraph, paymentGraph } from "../engine/graph";
-import { hypothesisStatusText, leadingHypothesis } from "../engine/incidents/hypotheses";
+import { leadingHypothesis } from "../engine/incidents/hypotheses";
 import { RULES } from "../engine/reconciliation";
 import { maskWallet } from "../security/masking";
 import { untrusted } from "../security/untrusted";

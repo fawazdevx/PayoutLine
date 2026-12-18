@@ -4,7 +4,7 @@ import type { operationalContext } from "../../../src/services/atlassian";
 import type { executeImport, previewImport } from "../../../src/services/ingestion";
 import type { commandCenter, importHistory, incidentDetail, listFindings, listIncidents, paymentDetail, searchPayments } from "../../../src/services/queries";
 import type { listReports } from "../../../src/services/reports";
-import type { viewSettings } from "../../../src/services/settings";
+import type { listPeople, viewSettings } from "../../../src/services/settings";
 
 type R<F extends (...a: never[]) => Promise<unknown>> = Awaited<ReturnType<F>>;
 
@@ -21,3 +21,4 @@ export type ReportList = R<typeof listReports>;
 export type SettingsView = R<typeof viewSettings>;
 export type OperationalContext = R<typeof operationalContext>;
 export type { EvidenceGraph, GraphEdge, GraphNode, InvestigationReport, Payment, ReconciliationFinding, RootCauseHypothesis } from "../../../src/domain/types";
+export type People = R<typeof listPeople>;

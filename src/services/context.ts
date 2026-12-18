@@ -30,7 +30,8 @@ export class ServiceError extends Error {
 export const DEFAULT_SETTINGS: WorkspaceSettings = {
   recon: DEFAULT_RECON_CONFIG,
   roles: {},
-  defaultRole: "analyst",
+  // Least privilege: everyone on the site can read; an admin grants analyst or admin by name.
+  defaultRole: "viewer",
   retentionDays: 395,
   maskCustomerData: true,
 };
@@ -44,9 +45,10 @@ const RANK: Record<Role, number> = { viewer: 0, analyst: 1, admin: 2 };
 
 export async function roleOf(ctx: ServiceContext): Promise<Role> {
   const s = await getSettings(ctx);
+  // Jira administrators are always PayoutLine admins, so the workspace can never be locked out.
+  if (ctx.isSiteAdmin) return "admin";
   const explicit = s.roles[ctx.accountId];
   if (explicit) return explicit;
-  if (ctx.isSiteAdmin) return "admin";
   return s.defaultRole;
 }
 

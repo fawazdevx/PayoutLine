@@ -17,6 +17,14 @@ export interface JiraIssueRef {
   assignee?: string;
 }
 
+export interface JiraUser {
+  accountId: string;
+  displayName: string;
+}
+
+/** An Atlassian account id: opaque, 1–128 chars of letters, digits, colon, dash and underscore. */
+export const ACCOUNT_ID_RE = /^[A-Za-z0-9:_-]{1,128}$/;
+
 export interface JiraProject {
   key: string;
   name: string;
@@ -61,12 +69,22 @@ export interface AtlassianClient {
   devArtifacts(issueKey: string): Promise<IntegrationResult<DevArtifact[]>>;
   /** Confluence pages matching the query (CQL text search), as the user. */
   searchRunbooks(query: string, max?: number): Promise<IntegrationResult<Runbook[]>>;
+  /** Active people on the site matching a name or email, as the user (Jira user search). */
+  searchUsers(query: string, max?: number): Promise<IntegrationResult<JiraUser[]>>;
+  /** Display names for known account ids, as the user. */
+  getUsers(accountIds: string[]): Promise<IntegrationResult<JiraUser[]>>;
 }
 
 /** Used outside Forge (local harness, tests): every call says so instead of pretending. */
 export class NotConnectedAtlassianClient implements AtlassianClient {
   readonly mode = "local" as const;
   private readonly reason = "Running outside an Atlassian site (local harness). Install the Forge app on a site to connect Jira, Confluence and Teamwork Graph.";
+  async searchUsers(_query: string, _max?: number): Promise<IntegrationResult<JiraUser[]>> {
+    return { status: "not_configured", reason: this.reason, source: "jira" };
+  }
+  async getUsers(_accountIds: string[]): Promise<IntegrationResult<JiraUser[]>> {
+    return { status: "not_configured", reason: this.reason, source: "jira" };
+  }
   async siteUrl() {
     return undefined;
   }

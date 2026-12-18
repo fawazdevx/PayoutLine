@@ -1,7 +1,7 @@
 ---
 project: PayoutLine
 phase: climbing
-progress: 70/80
+progress: 71/81
 isa_format: lean
 principal_stated_goal: "Build PayoutLine into an exceptional financial operations intelligence platform that demonstrates how connected financial evidence, payment reconstruction, incident intelligence and Atlassian's organisational context can transform how fintech companies investigate and resolve money movement failures." (full master prompt pasted 2026-12-18, sections 1–15)
 ---
@@ -136,6 +136,7 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 - [x] ISC-77 Jira creation requires the draftId of the draft a person reviewed; a changed draft is refused with conflict, and the agent cannot override the summary. Falsifier: #13/#15 test, smoke.
 - [x] ISC-78 Settings changes are audited with before and after values, and manual rebuilds are audited. Falsifier: #15 test.
 - [x] ISC-79 Command Center counts and the reconciliation report read every finding, not the first 500. Falsifier: code read (`allFindings`).
+- [x] ISC-81 Everyone defaults to viewer; Jira administrators are always admins; admins grant and revoke analyst or admin per person from Settings › People and roles (Jira user search, or an account id when search is unavailable); admin is never the default, nobody changes their own role, and each change is audited with before and after. Falsifier: `tests/roles.test.ts`.
 - [ ] ISC-80 Concurrent rebuilds cannot overwrite each other with an older snapshot (per-workspace lock or generation swap). Falsifier: two interleaved rebuilds lose an event.
 
 ## Anti-criteria
@@ -158,6 +159,7 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 | 65 | integrity | 1 | `bun scripts/check-docs.ts` |
 | 66 | build | 3 | `bun scripts/dev-server.ts --seed` then `bun scripts/smoke.ts` |
 | 67-79 | integrity | 1 | `bun test tests/audit-regressions.test.ts` |
+| 81 | integrity | 1 | `bun test tests/roles.test.ts` |
 | 52-59 | build | 3 | browser captures of the harness at 1440/1024/768 (Interceptor) |
 | 49-51 (live) | build | 4 | manual: Forge deploy on the principal's dev site |
 
@@ -170,7 +172,7 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 - 2026-12-18 People decide; the engine proposes. Incident status and hypothesis confirm/reject are stored as decisions apart from derived data and re-applied on every rebuild; confirming needs an evidence note.
 - 2026-12-18 The demo pins its own analysis clock (2026-12-17 16:00 UTC) so stale-state rules give the same results on any day; the UI says so.
 - 2026-12-18 Independent review (Opus, non-forked, read-only) returned 15 findings; 14 adopted with fixes and tests (ISC-67..79). #11 rebuild atomicity is deferred to ISC-80: today rebuild runs inside each import and webhook with no lock, so concurrent webhooks can briefly lose an event until the next rebuild. #12 caches are now keyed per installation (unconfirmed as a live risk).
-- 2026-12-18 Default role stays analyst pending the principal's call: switching to viewer needs a role-management UI with a user picker, which does not exist yet.
+- 2026-12-18 Default role is viewer (principal: "yes" to viewer plus a role screen). Role grants have one owner, `setPersonRole`; `updateSettings` no longer takes a roles map.
 - 2026-12-18 Deploy, Forge app registration and any public push are the principal's (P6/P7); `forge deploy` needs their Atlassian login.
 
 ## Status

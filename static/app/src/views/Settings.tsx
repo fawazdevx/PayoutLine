@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { call } from "../api";
+import { PeoplePanel } from "../components/PeoplePanel";
 import { Badge, ErrorState, Loading, Panel } from "../components/ui";
 import type { SettingsView as SV } from "../types";
 import { useApi } from "../useApi";
@@ -80,7 +81,11 @@ export function SettingsView({ onChange }: { onChange: () => void }) {
         <h1>Settings</h1>
         <Badge tone={admin ? "accent" : "neutral"}>your role: {s.data.role}</Badge>
       </div>
-      {!admin && <div className="callout info">Only workspace admins can change settings. Jira site admins are admins by default.</div>}
+      {!admin && (
+        <div className="callout info">
+          Only workspace admins can change settings and roles. Jira administrators are always admins; ask one to grant you the analyst role to import data and act on incidents.
+        </div>
+      )}
       {msg && <div className="callout info">{msg}</div>}
       {err && <ErrorState error={err} />}
 
@@ -148,6 +153,8 @@ export function SettingsView({ onChange }: { onChange: () => void }) {
           </tbody>
         </table>
       </Panel>
+
+      {admin && <PeoplePanel onChange={onChange} />}
 
       <Panel title="Privacy">
         <label className="row">

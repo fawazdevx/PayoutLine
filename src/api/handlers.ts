@@ -8,7 +8,7 @@ import { executeImport, previewImport, reprocessRaw } from "../services/ingestio
 import { rebuild } from "../services/pipeline";
 import { auditTrail, commandCenter, graphFor, importHistory, incidentDetail, listFindings, listIncidents, paymentDetail, searchPayments } from "../services/queries";
 import { generateReport, getReport, listReports } from "../services/reports";
-import { rerunReconciliation, rotateWebhookSecret, type SecretStore, updateSettings, viewSettings } from "../services/settings";
+import { listPeople, rerunReconciliation, rotateWebhookSecret, type SecretStore, searchPeople, setPersonRole, updateSettings, viewSettings } from "../services/settings";
 
 const id = z.string().min(1).max(200);
 const kind = z.enum(["provider_events", "ledger", "engineering"]);
@@ -138,12 +138,14 @@ export const HANDLERS: Record<string, Handler> = {
       defaultRole: role.optional(),
       maskCustomerData: z.boolean().optional(),
       retentionDays: z.number().int().optional(),
-      roles: z.record(z.string().max(128), role).optional(),
     }),
     // biome-ignore lint/suspicious/noExplicitAny: rule ids validated in the service
     (ctx, i) => updateSettings(ctx, i as any),
   ),
   rotateWebhookSecret: h(none, (ctx, _i, d) => rotateWebhookSecret(ctx, d.secrets)),
+  listPeople: h(none, (ctx) => listPeople(ctx)),
+  searchPeople: h(z.object({ query: z.string().max(100) }), (ctx, i) => searchPeople(ctx, i.query)),
+  setPersonRole: h(z.object({ accountId: z.string().max(128), role: role.nullable() }), (ctx, i) => setPersonRole(ctx, i.accountId, i.role)),
   seedDemo: h(none, (ctx) => seedDemo(ctx)),
   resetDemo: h(z.object({ reseed: z.boolean() }), (ctx, i) => resetDemo(ctx, i)),
 };

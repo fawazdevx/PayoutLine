@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { ACCOUNT_ID_RE } from "../atlassian/client";
 import { DEFAULT_RECON_CONFIG, type ReconciliationConfig, type Role, RULE_IDS, type WorkspaceSettings } from "../domain/types";
 import { runReconciliation } from "../engine/reconciliation";
 import { audit, getSettings, requireRole, roleOf, type ServiceContext, ServiceError } from "./context";
@@ -49,10 +50,7 @@ function validateRecon(c: Partial<ReconciliationConfig>): ReconciliationConfig {
   return merged;
 }
 
-export async function updateSettings(
-  ctx: ServiceContext,
-  patch: { recon?: Partial<ReconciliationConfig>; defaultRole?: Role; maskCustomerData?: boolean; retentionDays?: number; roles?: Record<string, Role> },
-) {
+export async function updateSettings(ctx: ServiceContext, patch: { recon?: Partial<ReconciliationConfig>; defaultRole?: Role; maskCustomerData?: boolean; retentionDays?: number }) {
   await requireRole(ctx, "admin");
   const current = await getSettings(ctx);
   const next: WorkspaceSettings = {
@@ -61,9 +59,9 @@ export async function updateSettings(
     defaultRole: patch.defaultRole ?? current.defaultRole,
     maskCustomerData: patch.maskCustomerData ?? current.maskCustomerData,
     retentionDays: patch.retentionDays ?? current.retentionDays,
-    roles: patch.roles ?? current.roles,
   };
   if (!["viewer", "analyst", "admin"].includes(next.defaultRole)) throw new ServiceError("invalid", "Unknown role");
+  if (next.defaultRole === "admin") throw new ServiceError("invalid", "The default role can be viewer or analyst; grant admin to named people");
   if (!Number.isInteger(next.retentionDays) || next.retentionDays < 30 || next.retentionDays > 3650) throw new ServiceError("invalid", "Retention must be 30–3650 days");
   // Never let an admin remove the last admin path: they keep admin explicitly.
   if (next.roles[ctx.accountId] && next.roles[ctx.accountId] !== "admin" && !ctx.isSiteAdmin) throw new ServiceError("invalid", "You cannot remove your own admin role");
@@ -96,4 +94,42 @@ export async function rotateWebhookSecret(ctx: ServiceContext, secrets: SecretSt
   await secrets.set(ctx.workspaceId, secret);
   await audit(ctx, "webhook.secret_rotated", "workspace", ctx.workspaceId, {});
   return { secret, shownOnce: true };
+}
+
+/** People with a granted role, with their names from Jira where the site can say. Admin only. */
+export async function listPeople(ctx: ServiceContext) {
+  await requireRole(ctx, "admin");
+  const s = await getSettings(ctx);
+  const ids = Object.keys(s.roles).sort();
+  const names = ids.length ? await ctx.atlassian.getUsers(ids) : undefined;
+  const byId = new Map(names?.status === "ok" ? names.data.map((u) => [u.accountId, u.displayName]) : []);
+  return {
+    defaultRole: s.defaultRole,
+    you: ctx.accountId,
+    youAreSiteAdmin: ctx.isSiteAdmin,
+    grants: ids.map((accountId) => ({ accountId, role: s.roles[accountId] as Role, displayName: byId.get(accountId) })),
+    names: names && names.status !== "ok" ? { status: names.status, reason: names.reason } : { status: "ok" as const },
+    note: "Jira administrators are always PayoutLine admins. Everyone else has the default role unless granted one here.",
+  };
+}
+
+/** Finds people on the site to grant a role to, as the admin (Jira user search). */
+export async function searchPeople(ctx: ServiceContext, query: string) {
+  await requireRole(ctx, "admin");
+  return ctx.atlassian.searchUsers(query, 10);
+}
+
+/** Grants a role to one person, or removes their grant (role null). Audited with before and after. */
+export async function setPersonRole(ctx: ServiceContext, accountId: string, role: Role | null) {
+  await requireRole(ctx, "admin");
+  if (!ACCOUNT_ID_RE.test(accountId)) throw new ServiceError("invalid", "Not an Atlassian account id");
+  if (accountId === ctx.accountId) throw new ServiceError("invalid", "You cannot change your own role; ask another admin");
+  const current = await getSettings(ctx);
+  const before = current.roles[accountId] ?? null;
+  const roles = { ...current.roles };
+  if (role) roles[accountId] = role;
+  else delete roles[accountId];
+  await ctx.repo.saveSettings(ctx.workspaceId, { ...current, roles });
+  await audit(ctx, role ? "role.granted" : "role.revoked", "account", accountId, { before, after: role });
+  return listPeople(ctx);
 }
