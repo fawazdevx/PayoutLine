@@ -1,0 +1,253 @@
+# PayoutLine — Forge manifest.
+# app.id is filled in by `forge register` (the principal's Atlassian account); it is never committed with a real value by the build.
+modules:
+  jira:globalPage:
+    - key: payoutline-home
+      resource: main
+      resolver:
+        function: resolver
+      title: PayoutLine
+      icon: resource:main;payoutline-icon.svg
+      layout: basic
+  jira:issuePanel:
+    - key: payoutline-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      title: PayoutLine evidence
+      icon: resource:main;payoutline-icon.svg
+
+  rovo:agent:
+    - key: payoutline-investigator
+      name: PayoutLine Investigator
+      description: Investigates payouts and payment incidents from PayoutLine's reconstructed records, reconciliation findings and cohort evidence.
+      icon: resource:main;payoutline-icon.svg
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - Which payments are stuck right now and why?
+        - Investigate payment PMT-1217-A001
+        - What is our open financial exposure?
+        - Is the current incident caused by a deployment?
+      actions:
+        - pl-search-payments
+        - pl-investigate-payment
+        - pl-reconstruct-lifecycle
+        - pl-inspect-incident
+        - pl-analyze-cohort
+        - pl-find-duplicates
+        - pl-run-reconciliation
+        - pl-retrieve-evidence
+        - pl-provider-performance
+        - pl-engineering-context
+        - pl-find-runbooks
+        - pl-generate-report
+        - pl-draft-jira-issue
+        - pl-create-jira-issue
+
+  # Read-only tools only. Writes stay inside Rovo, where the user confirms them.
+  rovo:mcp:
+    - key: payoutline-mcp
+      name: PayoutLine
+      tools:
+        - pl-search-payments
+        - pl-investigate-payment
+        - pl-reconstruct-lifecycle
+        - pl-inspect-incident
+        - pl-find-duplicates
+        - pl-retrieve-evidence
+        - pl-provider-performance
+
+  action:
+    - key: pl-search-payments
+      name: Search payments
+      function: searchPaymentsAction
+      actionVerb: GET
+      description: Search PayoutLine payments by any reference (payment id, provider ref, end-to-end ref, tx hash), provider, currency, corridor or state. Returns only records that exist.
+      inputs:
+        query: { title: Reference or text, type: string, required: false, description: "Payment id, provider reference, end-to-end reference, transaction hash or wallet address" }
+        provider: { title: Provider, type: string, required: false, description: Provider name to filter by }
+        currency: { title: Currency, type: string, required: false, description: ISO 4217 or token code }
+        corridor: { title: Corridor, type: string, required: false, description: "Corridor code such as US-NG" }
+        states: { title: States, type: string, required: false, description: "Comma-separated: completed, in_flight, stuck, failed, partially_completed, reversed, returned, unverified" }
+        limit: { title: Limit, type: integer, required: false, description: Maximum results (1-50) }
+    - key: pl-investigate-payment
+      name: Investigate payment
+      function: investigatePaymentAction
+      actionVerb: GET
+      description: Full investigation of one payment - state with reason, amounts, missing stages, reconciliation findings, incidents, Jira links. Accepts any payment reference.
+      inputs:
+        paymentId: { title: Payment reference, type: string, required: true, description: Payment id or any reference that identifies exactly one payment }
+    - key: pl-reconstruct-lifecycle
+      name: Reconstruct lifecycle
+      function: reconstructLifecycleAction
+      actionVerb: GET
+      description: The reconstructed transaction spine of one payment - legs, attempts and every event with occurred and received times.
+      inputs:
+        paymentId: { title: Payment reference, type: string, required: true, description: Payment id or any reference }
+    - key: pl-inspect-incident
+      name: Inspect incident
+      function: inspectIncidentAction
+      actionVerb: GET
+      description: Lists incident cohorts, or inspects one - shared attributes with statistics, exposure per currency, and ranked root-cause hypotheses with supporting and contradicting evidence.
+      inputs:
+        incidentId: { title: Incident id, type: string, required: false, description: Omit to list incidents }
+    - key: pl-analyze-cohort
+      name: Analyze cohort
+      function: analyzeCohortAction
+      actionVerb: GET
+      description: Statistical breakdown of an incident cohort against the baseline of all payments in scope.
+      inputs:
+        incidentId: { title: Incident id, type: string, required: true, description: The incident whose cohort to analyze }
+    - key: pl-find-duplicates
+      name: Find duplicates
+      function: findDuplicatesAction
+      actionVerb: GET
+      description: Duplicate settlements (money settled more than once) and duplicate event deliveries, from deterministic reconciliation rules.
+      inputs:
+        limit: { title: Limit, type: integer, required: false, description: Maximum results per kind (1-100) }
+    - key: pl-run-reconciliation
+      name: Run reconciliation
+      function: runReconciliationAction
+      actionVerb: TRIGGER
+      description: Re-runs PayoutLine's 14 deterministic reconciliation rules over stored payments and records the run. Moves no money and changes no external system.
+    - key: pl-retrieve-evidence
+      name: Retrieve evidence
+      function: retrieveEvidenceAction
+      actionVerb: GET
+      description: Source evidence for a payment - every event with its source record, hashes and import job, plus ledger entries. Imported text is returned as untrusted data.
+      inputs:
+        paymentId: { title: Payment reference, type: string, required: true, description: Payment id or any reference }
+        eventId: { title: Event id, type: string, required: false, description: Limit to one event }
+    - key: pl-provider-performance
+      name: Provider performance
+      function: providerPerformanceAction
+      actionVerb: GET
+      description: Completion rates, problem counts and median completion times per provider and corridor.
+      inputs:
+        provider: { title: Provider, type: string, required: false, description: Limit to one provider }
+    - key: pl-engineering-context
+      name: Engineering context
+      function: engineeringContextAction
+      actionVerb: GET
+      description: Engineering changes considered for an incident, plus linked Jira issues and their development artifacts from Teamwork Graph, each with its availability state.
+      inputs:
+        incidentId: { title: Incident id, type: string, required: true, description: The incident }
+    - key: pl-find-runbooks
+      name: Find runbooks
+      function: findRunbooksAction
+      actionVerb: GET
+      description: Searches Confluence pages the user can see for runbooks matching a query.
+      inputs:
+        query: { title: Query, type: string, required: true, description: Words to search for }
+        limit: { title: Limit, type: integer, required: false, description: Maximum pages (1-10) }
+    - key: pl-generate-report
+      name: Generate report
+      function: generateReportAction
+      actionVerb: CREATE
+      description: Generates a PayoutLine report (payment, incident, reconciliation, provider, exposure or operations) where every statement is tagged fact, calculation or interpretation with its sources. Stored inside PayoutLine only.
+      inputs:
+        type: { title: Report type, type: string, required: true, description: "payment, incident, reconciliation, provider, exposure or operations" }
+        scope: { title: Scope, type: string, required: false, description: Payment id, incident id or provider name when the type needs one }
+    - key: pl-draft-jira-issue
+      name: Draft Jira issue
+      function: draftJiraIssueAction
+      actionVerb: GET
+      description: Drafts the text of a Jira issue for a payment or incident from verified records. Creates nothing.
+      inputs:
+        targetType: { title: Target type, type: string, required: true, description: payment or incident }
+        targetId: { title: Target id, type: string, required: true, description: Payment or incident id }
+    - key: pl-create-jira-issue
+      name: Create Jira issue
+      function: createJiraIssueAction
+      actionVerb: CREATE
+      description: Creates a Jira issue for a payment or incident and links it. Only after the user approved the exact draft; confirmed must be true.
+      inputs:
+        targetType: { title: Target type, type: string, required: true, description: payment or incident }
+        targetId: { title: Target id, type: string, required: true, description: Payment or incident id }
+        projectKey: { title: Project key, type: string, required: true, description: The Jira project key the user chose }
+        issueType: { title: Issue type, type: string, required: false, description: Defaults to Task }
+        summary: { title: Summary, type: string, required: false, description: Overrides the drafted summary }
+        confirmed: { title: Confirmed, type: boolean, required: true, description: True only after the user explicitly approved creating this issue }
+
+  sql:
+    - key: payoutline-db
+      engine: mysql
+
+  webtrigger:
+    - key: payoutline-webhook
+      function: webhook
+      response:
+        type: dynamic
+
+  trigger:
+    - key: payoutline-migrate
+      function: migrate
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: webhook
+      handler: index.webhook
+    - key: migrate
+      handler: index.migrate
+    - key: searchPaymentsAction
+      handler: index.searchPaymentsAction
+    - key: investigatePaymentAction
+      handler: index.investigatePaymentAction
+    - key: reconstructLifecycleAction
+      handler: index.reconstructLifecycleAction
+    - key: inspectIncidentAction
+      handler: index.inspectIncidentAction
+    - key: analyzeCohortAction
+      handler: index.analyzeCohortAction
+    - key: findDuplicatesAction
+      handler: index.findDuplicatesAction
+    - key: runReconciliationAction
+      handler: index.runReconciliationAction
+    - key: retrieveEvidenceAction
+      handler: index.retrieveEvidenceAction
+    - key: providerPerformanceAction
+      handler: index.providerPerformanceAction
+    - key: engineeringContextAction
+      handler: index.engineeringContextAction
+    - key: findRunbooksAction
+      handler: index.findRunbooksAction
+    - key: generateReportAction
+      handler: index.generateReportAction
+    - key: draftJiraIssueAction
+      handler: index.draftJiraIssueAction
+    - key: createJiraIssueAction
+      handler: index.createJiraIssueAction
+
+resources:
+  - key: main
+    path: static/app/dist
+  - key: agent-prompt
+    path: src/agent
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+    - search:confluence
+    - read:confluence-content.summary
+    - read:graph:issue:jira
+    - read:graph:pull-request:external
+    - read:graph:commit:external
+    - read:graph:build:external
+    - read:graph:deployment:external
+    - read:graph:branch:external
+    - read:graph:repository:external
+  content:
+    styles:
+      - unsafe-inline
+
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000

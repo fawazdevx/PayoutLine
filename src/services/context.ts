@@ -1,0 +1,69 @@
+import { randomId } from "../domain/ids";
+import { DEFAULT_RECON_CONFIG, type Role, type WorkspaceSettings } from "../domain/types";
+import type { AtlassianClient } from "../atlassian/client";
+import type { Repository } from "../storage/repository";
+
+/**
+ * Everything a use case needs. `accountId` and `workspaceId` come from the
+ * Forge invocation context, never from a request payload.
+ */
+export interface ServiceContext {
+  workspaceId: string;
+  accountId: string;
+  repo: Repository;
+  atlassian: AtlassianClient;
+  now: () => string;
+  /** Whether this caller is a site/product admin (from the platform), used to bootstrap roles. */
+  isSiteAdmin?: boolean;
+}
+
+export class ServiceError extends Error {
+  constructor(
+    public readonly code: "forbidden" | "not_found" | "invalid" | "conflict" | "unavailable",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ServiceError";
+  }
+}
+
+export const DEFAULT_SETTINGS: WorkspaceSettings = {
+  recon: DEFAULT_RECON_CONFIG,
+  roles: {},
+  defaultRole: "analyst",
+  retentionDays: 395,
+  maskCustomerData: true,
+};
+
+export async function getSettings(ctx: ServiceContext): Promise<WorkspaceSettings> {
+  const s = await ctx.repo.getSettings(ctx.workspaceId);
+  return s ? { ...DEFAULT_SETTINGS, ...s, recon: { ...DEFAULT_RECON_CONFIG, ...s.recon } } : DEFAULT_SETTINGS;
+}
+
+const RANK: Record<Role, number> = { viewer: 0, analyst: 1, admin: 2 };
+
+export async function roleOf(ctx: ServiceContext): Promise<Role> {
+  const s = await getSettings(ctx);
+  const explicit = s.roles[ctx.accountId];
+  if (explicit) return explicit;
+  if (ctx.isSiteAdmin) return "admin";
+  return s.defaultRole;
+}
+
+export async function requireRole(ctx: ServiceContext, needed: Role): Promise<void> {
+  const r = await roleOf(ctx);
+  if (RANK[r] < RANK[needed]) throw new ServiceError("forbidden", `This action needs the ${needed} role; you have ${r}`);
+}
+
+export async function audit(ctx: ServiceContext, action: string, targetType: string, targetId: string, detail: Record<string, unknown> = {}): Promise<void> {
+  await ctx.repo.appendAudit({
+    id: randomId("aud"),
+    workspaceId: ctx.workspaceId,
+    actor: ctx.accountId,
+    action,
+    targetType,
+    targetId,
+    at: ctx.now(),
+    detail,
+  });
+}

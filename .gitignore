@@ -1,0 +1,7 @@
+node_modules/
+static/app/dist/
+.env
+.env.*
+!.env.example
+*.log
+.forge/

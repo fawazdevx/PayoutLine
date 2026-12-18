@@ -1,0 +1,31 @@
+{
+  "name": "payoutline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PayoutLine: financial incident intelligence and payment observability for Atlassian Forge",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && cd static/app && tsc --noEmit -p tsconfig.json",
+    "lint": "biome lint src tests scripts static/app/src && bun scripts/check-money.ts && bun scripts/check-boundaries.ts",
+    "test": "bun test",
+    "build": "cd static/app && bun run build",
+    "dev": "bun scripts/dev-server.ts",
+    "verify": "bun run typecheck && bun run lint && bun test && bun run build && bun scripts/check-docs.ts"
+  },
+  "dependencies": {
+    "@forge/api": "8.6.1",
+    "@forge/kvs": "2.1.5",
+    "@forge/resolver": "2.0.2",
+    "@forge/sql": "4.0.13",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.0.0",
+    "@forge/manifest": "13.11.0",
+    "@types/bun": "latest",
+    "ajv": "8",
+    "typescript": "^5.9.0",
+    "yaml": "2"
+  }
+}
