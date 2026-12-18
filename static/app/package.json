@@ -1,0 +1,23 @@
+{
+  "name": "payoutline-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@forge/bridge": "^7.5.1",
+    "cytoscape": "^3.35.1",
+    "react": "19",
+    "react-dom": "19"
+  },
+  "devDependencies": {
+    "@types/cytoscape": "^3.21.9",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.1.2",
+    "vite": "7"
+  }
+}
