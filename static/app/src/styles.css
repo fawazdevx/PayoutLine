@@ -1006,3 +1006,10 @@ h1 {
     animation: none;
   }
 }
+
+/* Identifiers never break across lines in tables. */
+td.mono,
+td .mono,
+td > a[href^="#/payments/"] {
+  white-space: nowrap;
+}
