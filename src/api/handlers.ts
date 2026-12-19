@@ -168,3 +168,17 @@ export async function invoke(name: string, payload: unknown, ctx: ServiceContext
     return { ok: false, error: { code: "internal", message: "Something went wrong. The error was logged." } };
   }
 }
+
+/**
+ * Runs a whole resolver call, context building included, so a failure before
+ * `invoke` (site, user, migrations) is still logged with its operation name
+ * and the client still gets no internals.
+ */
+export async function guardedCall(name: string, run: () => Promise<ApiResult>): Promise<ApiResult> {
+  try {
+    return await run();
+  } catch (e) {
+    console.error(`[payoutline] ${name} context failed`, e instanceof Error ? e.stack : e);
+    return { ok: false, error: { code: "internal", message: "Something went wrong. The error was logged." } };
+  }
+}

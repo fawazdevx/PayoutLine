@@ -5,17 +5,19 @@
  */
 import Resolver from "@forge/resolver";
 import { runAction } from "./actions";
-import { HANDLERS, invoke } from "./api/handlers";
+import { guardedCall, HANDLERS, invoke } from "./api/handlers";
 import { contextFrom, type ForgeInvocationContext, forgeSecrets } from "./forge/context";
 import { handleWebhook } from "./services/webhooks";
 import { runMigrations } from "./storage/forgeSql";
 
 const resolver = new Resolver();
 for (const name of Object.keys(HANDLERS)) {
-  resolver.define(name, async (req) => {
-    const ctx = await contextFrom(req.context as ForgeInvocationContext, { asUser: true });
-    return invoke(name, req.payload, ctx, { secrets: forgeSecrets });
-  });
+  resolver.define(name, (req) =>
+    guardedCall(name, async () => {
+      const ctx = await contextFrom(req.context as ForgeInvocationContext, { asUser: true });
+      return invoke(name, req.payload, ctx, { secrets: forgeSecrets });
+    }),
+  );
 }
 export const handler = resolver.getDefinitions();
 

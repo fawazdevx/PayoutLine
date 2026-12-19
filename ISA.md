@@ -1,7 +1,7 @@
 ---
 project: PayoutLine
 phase: climbing
-progress: 71/81
+progress: 73/82
 isa_format: lean
 principal_stated_goal: "Build PayoutLine into an exceptional financial operations intelligence platform that demonstrates how connected financial evidence, payment reconstruction, incident intelligence and Atlassian's organisational context can transform how fintech companies investigate and resolve money movement failures." (full master prompt pasted 2026-12-18, sections 1–15)
 ---
@@ -92,7 +92,7 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 - [x] ISC-45 The PayoutLine Investigator agent has at least 12 actions, each backed by a tested handler that calls the engine. Falsifier: manifest action without a handler test.
 - [x] ISC-46 The `rovo:mcp` server exposes only read (`GET`) actions. Falsifier: manifest test.
 - [x] ISC-47 The create-Jira-issue action refuses without `confirmed: true` and is audited. Falsifier: test.
-- [ ] ISC-48 `forge lint` passes on the manifest. Falsifier: lint output.
+- [x] ISC-48 `forge lint` passes on the manifest. Falsifier: lint output. Evidence: 2026-12-19 0 errors, 1 warning (app.rovo, due 2027-01-05).
 
 ### F9 Atlassian integrations (`src/atlassian/`)
 - [x] ISC-49 Jira: create and link an investigation issue as the user (REST v3), and the issue panel shows the payments and incidents linked to that issue. Falsifier: client test against a recorded REST shape; live needs deploy.
@@ -137,6 +137,7 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 - [x] ISC-78 Settings changes are audited with before and after values, and manual rebuilds are audited. Falsifier: #15 test.
 - [x] ISC-79 Command Center counts and the reconciliation report read every finding, not the first 500. Falsifier: code read (`allFindings`).
 - [x] ISC-81 Everyone defaults to viewer; Jira administrators are always admins; admins grant and revoke analyst or admin per person from Settings › People and roles (Jira user search, or an account id when search is unavailable); admin is never the default, nobody changes their own role, and each change is audited with before and after. Falsifier: `tests/roles.test.ts`.
+- [x] ISC-82 Every resolver failure, including building the invocation context, is logged server-side with the operation name, and the client gets no internals. Falsifier: a thrown context error that leaves no `forge logs` line.
 - [ ] ISC-80 Concurrent rebuilds cannot overwrite each other with an older snapshot (per-workspace lock or generation swap). Falsifier: two interleaved rebuilds lose an event.
 
 ## Anti-criteria
@@ -160,6 +161,7 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 | 66 | build | 3 | `bun scripts/dev-server.ts --seed` then `bun scripts/smoke.ts` |
 | 67-79 | integrity | 1 | `bun test tests/audit-regressions.test.ts` |
 | 81 | integrity | 1 | `bun test tests/roles.test.ts` |
+| 82 | integrity | 1 | `bun test tests/guarded-call.test.ts` |
 | 52-59 | build | 3 | browser captures of the harness at 1440/1024/768 (Interceptor) |
 | 49-51 (live) | build | 4 | manual: Forge deploy on the principal's dev site |
 
@@ -174,8 +176,10 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 - 2026-12-18 Independent review (Opus, non-forked, read-only) returned 15 findings; 14 adopted with fixes and tests (ISC-67..79). #11 rebuild atomicity is deferred to ISC-80: today rebuild runs inside each import and webhook with no lock, so concurrent webhooks can briefly lose an event until the next rebuild. #12 caches are now keyed per installation (unconfirmed as a live risk).
 - 2026-12-18 Default role is viewer (principal: "yes" to viewer plus a role screen). Role grants have one owner, `setPersonRole`; `updateSettings` no longer takes a roles map.
 - 2026-12-18 Deploy, Forge app registration and any public push are the principal's (P6/P7); `forge deploy` needs their Atlassian login.
+- 2026-12-19 Principal approved forge login, deploy and install ("1. yes, 2. yes"); Development Space and terms accepted on their account under that approval. Production deploy is for the judges' sharing link; the principal's site keeps the development install.
 
 ## Status
 - 2026-12-18 started. Empty directory; no prior code.
 - 2026-12-18 engine, storage, services, 14 Rovo actions, manifest, Custom UI (9 views), local harness, docs. `bun run verify` passes: 112 tests, typecheck, lint, money and boundary checks, UI build, docs and manifest checks. `scripts/smoke.ts` passes 28 operations against the harness on SQLite.
 - acceptance: not captured 2026-12-18. No Chrome or Interceptor on this WSL machine, so ISC-52..59 have no browser evidence; `forge lint` (ISC-48) needs the principal's Atlassian login.
+- 2026-12-19 Forge: Developer Space `fawaz-dev` created, app registered (id 9cc42df5-…), lint clean after shortening four function keys to the 23-char limit; tsconfig `noEmit` removed so Forge's ts-loader emits. Deployed to development and production; development installed on the principal's site (Jira and Confluence). Live webtrigger answers 503 not_configured without a secret (storage reachable).
