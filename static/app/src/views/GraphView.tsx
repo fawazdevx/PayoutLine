@@ -1,48 +1,58 @@
 import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge, EdgeBadge, Empty, ErrorState, Loading, Panel } from "../components/ui";
-import { go } from "../router";
+import { go, replaceRoute } from "../router";
 import type { EvidenceGraph, GraphEdge, GraphNode, IncidentList } from "../types";
 import { useApi } from "../useApi";
 
 const NODE_COLOR: Record<string, string> = {
-  payment: "#818cf8",
-  leg: "#475285",
-  event: "#2f3a63",
-  ledger: "#0ea5a3",
-  provider: "#60a5fa",
+  payment: "#7cc49a",
+  leg: "#3d7a6e",
+  event: "#2a5660",
+  ledger: "#5fb3a8",
+  provider: "#8cc0cf",
   route: "#64748b",
-  service: "#a78bfa",
-  blockchain_tx: "#22d3ee",
+  service: "#c9a76b",
+  blockchain_tx: "#7fc8d6",
   customer: "#94a3b8",
-  deployment: "#f472b6",
-  pull_request: "#f9a8d4",
-  commit: "#fbcfe8",
-  jira: "#3b82f6",
-  confluence: "#38bdf8",
-  incident: "#fbbf24",
-  finding: "#f87171",
-  team: "#a3e635",
+  deployment: "#d98a6a",
+  pull_request: "#e3a98e",
+  commit: "#ecc8b4",
+  jira: "#5b9bd5",
+  confluence: "#79b8e0",
+  incident: "#e8a33d",
+  finding: "#e0675f",
+  team: "#b5c96a",
 };
-const EDGE_COLOR: Record<string, string> = { verified: "#34d399", inferred: "#60a5fa", suggested: "#fbbf24", unresolved: "#64748b" };
+const EDGE_COLOR: Record<string, string> = { verified: "#7cc49a", inferred: "#8cc0cf", suggested: "#e8a33d", unresolved: "#64748b" };
 const STATUSES = ["verified", "inferred", "suggested", "unresolved"] as const;
 
 export function GraphCanvas({ graph, height = 620 }: { graph: EvidenceGraph; height?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | undefined>(undefined);
   const [show, setShow] = useState<Record<string, boolean>>({ verified: true, inferred: true, suggested: true, unresolved: true });
+  // Dense graphs start without raw events and customer ids, so the incident structure shows.
   const [hideEvents, setHideEvents] = useState(graph.nodes.length > 80);
   const [selected, setSelected] = useState<{ node?: GraphNode; edge?: GraphEdge }>();
 
   const elements = useMemo<ElementDefinition[]>(() => {
     const edges = graph.edges.filter((e) => show[e.status]);
-    const hiddenNodes = new Set(hideEvents ? graph.nodes.filter((n) => n.type === "event").map((n) => n.id) : []);
+    const hiddenNodes = new Set(hideEvents ? graph.nodes.filter((n) => n.type === "event" || n.type === "customer").map((n) => n.id) : []);
     const visibleEdges = edges.filter((e) => !hiddenNodes.has(e.source) && !hiddenNodes.has(e.target));
     const used = new Set(visibleEdges.flatMap((e) => [e.source, e.target]));
     const nodes = graph.nodes.filter((n) => !hiddenNodes.has(n.id) && (used.has(n.id) || graph.edges.length === 0 || n.type === "payment" || n.type === "incident"));
+    // Past 25 payments, payment nodes go small and unlabelled; selecting one shows its details.
+    const dense = nodes.filter((n) => n.type === "payment").length > 25;
     return [
       ...nodes.map((n) => ({
-        data: { id: n.id, label: n.label.length > 42 ? `${n.label.slice(0, 40)}…` : n.label, type: n.type, color: NODE_COLOR[n.type] ?? "#64748b", missing: n.meta.missing ? 1 : 0 },
+        data: {
+          id: n.id,
+          label: dense && n.type === "payment" ? "" : n.label.length > 42 ? `${n.label.slice(0, 40)}…` : n.label,
+          small: dense && n.type === "payment" ? 1 : 0,
+          type: n.type,
+          color: NODE_COLOR[n.type] ?? "#64748b",
+          missing: n.meta.missing ? 1 : 0,
+        },
       })),
       ...visibleEdges.map((e) => ({ data: { id: e.id, source: e.source, target: e.target, label: e.relation.replace(/_/g, " "), status: e.status, color: EDGE_COLOR[e.status] } })),
     ];
@@ -62,8 +72,10 @@ export function GraphCanvas({ graph, height = 620 }: { graph: EvidenceGraph; hei
           style: {
             "background-color": "data(color)",
             label: "data(label)",
-            color: "#cbd5e1",
+            color: "#d5dcd8",
             "font-size": 9,
+            // Labels appear as you zoom in, instead of overlapping when zoomed out.
+            "min-zoomed-font-size": 8,
             "text-valign": "bottom",
             "text-margin-y": 4,
             width: 18,
@@ -73,7 +85,8 @@ export function GraphCanvas({ graph, height = 620 }: { graph: EvidenceGraph; hei
             "border-width": 0,
           },
         },
-        { selector: "node[type = 'payment'], node[type = 'incident']", style: { width: 30, height: 30, "font-size": 11, "font-weight": 600, color: "#e6e9f2" } },
+        { selector: "node[type = 'payment'], node[type = 'incident']", style: { width: 30, height: 30, "font-size": 11, "font-weight": 600, color: "#eef0ea" } },
+        { selector: "node[small = 1]", style: { width: 12, height: 12 } },
         { selector: "node[missing = 1]", style: { "background-opacity": 0.15, "border-width": 1.5, "border-style": "dashed", "border-color": "#94a3b8" } },
         {
           selector: "edge",
@@ -119,7 +132,7 @@ export function GraphCanvas({ graph, height = 620 }: { graph: EvidenceGraph; hei
           </button>
         ))}
         <button type="button" className="btn btn-sm" aria-pressed={!hideEvents} onClick={() => setHideEvents(!hideEvents)}>
-          {hideEvents ? "Show events" : "Hide events"}
+          {hideEvents ? "Show events and customers" : "Hide events and customers"}
         </button>
         <button type="button" className="btn btn-sm" onClick={() => cy.current?.fit(undefined, 30)}>
           Fit
@@ -190,6 +203,11 @@ export function GraphView({ kind, id }: { kind?: "payment" | "incident"; id?: st
   const incidents = useApi<IncidentList>("listIncidents");
   const g = useApi<EvidenceGraph | null>(kind && id ? "graph" : "listIncidents", kind && id ? { kind, id } : {}, [kind, id]);
   const [ref, setRef] = useState(id ?? "");
+  // With no selection, open the most severe incident so the graph is never blank.
+  const first = incidents.data?.[0]?.id;
+  useEffect(() => {
+    if (!kind && !id && first) replaceRoute(`graph/incident/${encodeURIComponent(first)}`);
+  }, [kind, id, first]);
 
   return (
     <>

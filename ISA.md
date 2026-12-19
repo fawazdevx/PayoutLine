@@ -1,7 +1,7 @@
 ---
 project: PayoutLine
 phase: climbing
-progress: 73/82
+progress: 75/84
 isa_format: lean
 principal_stated_goal: "Build PayoutLine into an exceptional financial operations intelligence platform that demonstrates how connected financial evidence, payment reconstruction, incident intelligence and Atlassian's organisational context can transform how fintech companies investigate and resolve money movement failures." (full master prompt pasted 2026-12-18, sections 1–15)
 ---
@@ -138,6 +138,8 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 - [x] ISC-79 Command Center counts and the reconciliation report read every finding, not the first 500. Falsifier: code read (`allFindings`).
 - [x] ISC-81 Everyone defaults to viewer; Jira administrators are always admins; admins grant and revoke analyst or admin per person from Settings › People and roles (Jira user search, or an account id when search is unavailable); admin is never the default, nobody changes their own role, and each change is audited with before and after. Falsifier: `tests/roles.test.ts`.
 - [x] ISC-82 Every resolver failure, including building the invocation context, is logged server-side with the operation name, and the client gets no internals. Falsifier: a thrown context error that leaves no `forge logs` line.
+- [x] ISC-83 Command Center shows where money stops: one rail of the eight main stages with payments reached and problem payments stopped per stage (each counted once, amounts per currency), and selecting a stage lists those payments with links. Falsifier: `bun test tests/lifecycle.test.ts`.
+- [x] ISC-84 The UI loads outside Atlassian (local harness) without the Forge bridge; the bridge is imported only when a call needs it. Falsifier: headless Chrome dump of the harness shows an empty #root.
 - [ ] ISC-80 Concurrent rebuilds cannot overwrite each other with an older snapshot (per-workspace lock or generation swap). Falsifier: two interleaved rebuilds lose an event.
 
 ## Anti-criteria
@@ -162,6 +164,7 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 | 67-79 | integrity | 1 | `bun test tests/audit-regressions.test.ts` |
 | 81 | integrity | 1 | `bun test tests/roles.test.ts` |
 | 82 | integrity | 1 | `bun test tests/guarded-call.test.ts` |
+| 83 | integrity | 1 | `bun test tests/lifecycle.test.ts` |
 | 52-59 | build | 3 | browser captures of the harness at 1440/1024/768 (Interceptor) |
 | 49-51 (live) | build | 4 | manual: Forge deploy on the principal's dev site |
 
@@ -183,3 +186,4 @@ Every numbered requirement in the master prompt is a criterion below, a Decision
 - 2026-12-18 engine, storage, services, 14 Rovo actions, manifest, Custom UI (9 views), local harness, docs. `bun run verify` passes: 112 tests, typecheck, lint, money and boundary checks, UI build, docs and manifest checks. `scripts/smoke.ts` passes 28 operations against the harness on SQLite.
 - acceptance: not captured 2026-12-18. No Chrome or Interceptor on this WSL machine, so ISC-52..59 have no browser evidence; `forge lint` (ISC-48) needs the principal's Atlassian login.
 - 2026-12-19 Forge: Developer Space `fawaz-dev` created, app registered (id 9cc42df5-…), lint clean after shortening four function keys to the 23-char limit; tsconfig `noEmit` removed so Forge's ts-loader emits. Deployed to development and production; development installed on the principal's site (Jira and Confluence). Live webtrigger answers 503 not_configured without a secret (storage reachable).
+- 2026-12-19 UI redesign approved ("yes" to ledger-ink direction): palette ink #0a262b / surface #0f3138 / paper #eef0ea / settled #7cc49a / exposure #e8a33d / break #e0675f; IBM Plex bundled (Forge CSP); sentence-case labels. Lifecycle rail (ISC-83) on Command Center. Local harness was blank in a real browser: @forge/bridge threw at import outside Atlassian; now lazy-loaded (ISC-84). Graph opens on the top incident and hides customers and payment labels when dense. Builder previews via headless Windows Chrome at 1440 and 768 (not Interceptor acceptance).

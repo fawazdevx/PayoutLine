@@ -8,6 +8,7 @@ import { maskWallet } from "../security/masking";
 import { untrusted } from "../security/untrusted";
 import type { FindingQuery, PaymentQuery, PaymentSummary } from "../storage/repository";
 import { allFindings, getSettings, roleOf, type ServiceContext, ServiceError } from "./context";
+import { lifecycleRail } from "./lifecycle";
 import { analysisClock, LAST_REBUILD_KEY, type RebuildSummary } from "./pipeline";
 
 const bagToList = (bag: MoneyBag): Array<MoneyJSON & { count: number }> => bag.toJSON();
@@ -109,6 +110,7 @@ export async function commandCenter(ctx: ServiceContext) {
       volume: bagToList(payments.reduce((bag, p) => (p.originalAmount ? bag.add(fromJSON(p.originalAmount)) : bag), new MoneyBag())),
     },
     exposure: { categories, trace: exposure.trace.slice(0, 40) },
+    lifecycle: lifecycleRail(payments),
     findings: {
       open: openFindings.length,
       bySeverity: severity,

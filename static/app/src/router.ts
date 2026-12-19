@@ -27,3 +27,9 @@ export function setQuery(q: Record<string, string | undefined>) {
   const qs = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])).toString();
   history.replaceState(null, "", `#/${parts.map(encodeURIComponent).join("/")}${qs ? `?${qs}` : ""}`);
 }
+
+/** Moves to a route without a history entry (a default selection, never a click). */
+export function replaceRoute(path: string) {
+  history.replaceState(null, "", `#/${path}`);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}

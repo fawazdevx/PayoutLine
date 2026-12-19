@@ -5,6 +5,8 @@
     "": {
       "name": "payoutline-ui",
       "dependencies": {
+        "@fontsource/ibm-plex-mono": "^5.3.2",
+        "@fontsource/ibm-plex-sans": "^5.3.1",
         "@forge/bridge": "^7.5.1",
         "cytoscape": "^3.35.1",
         "react": "19",
@@ -140,6 +142,10 @@
     "@esbuild/win32-ia32": ["@esbuild/win32-ia32@0.28.2", "", { "os": "win32", "cpu": "ia32" }, "sha512-YmJbfTlvU7Sdn9BB+4PRES4oB6pxgS37MAONj+hBr/cpXS1aBPKXxNnDbu+QCWPj0o9dgyxeq79g6c5P8KeuYA=="],
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
+
+    "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@5.3.2", "", {}, "sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w=="],
+
+    "@fontsource/ibm-plex-sans": ["@fontsource/ibm-plex-sans@5.3.1", "", {}, "sha512-hoPG0UApEs3Ih291ylTaf0nRsX8XJOC6xixDJrjyycEUtsNaEG7u4d2YSljBtxfeMtyBJYITGZXq2ssa1J4nQA=="],
 
     "@forge/bridge": ["@forge/bridge@7.5.1", "", { "dependencies": { "@atlaskit/adf-schema": "^56.7.0", "@atlaskit/tokens": "^1.58.0", "@forge/egress": "^3.0.2", "@forge/i18n": "1.0.2", "@forge/manifest": "13.11.0", "@forge/resolver": "2.0.2", "@types/history": "^4.7.11", "@types/iframe-resizer": "^3.5.8", "iframe-resizer": "^4.4.5" }, "peerDependencies": { "typescript": ">=5.0.0" }, "optionalPeers": ["typescript"] }, "sha512-RJsg2X+tRm6hjxpgJGuzs1GAljVVGsYzWWFOCrEqpXtfBlcW2eyyZ3SQxnV/GE8jl3Fz3FxZMyz0FuQebwt+tw=="],
 

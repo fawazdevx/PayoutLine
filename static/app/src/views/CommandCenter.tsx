@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { call } from "../api";
+import { LifecycleRail } from "../components/LifecycleRail";
 import { Badge, Empty, ErrorState, Loading, Panel, SeverityBadge } from "../components/ui";
 import { ago, dateTime, duration, label, money, moneyList, time } from "../format";
 import { go } from "../router";
@@ -29,6 +30,8 @@ export function CommandCenter({ state }: { state: Loadable<CC> }) {
           {state.loading ? "Refreshing…" : "Refresh"}
         </button>
       </div>
+
+      <LifecycleRail stages={d.lifecycle} total={d.totals.payments} />
 
       <div className="grid grid-4">
         <Metric label="Stuck" tone="warn" count={byState.stuck?.count ?? 0} amounts={byState.stuck?.amounts} onClick={() => go("payments?states=stuck")} />
@@ -254,7 +257,7 @@ function HourChart({ series }: { series: CC["series"] }) {
           return (
             <g key={s.hour}>
               <title>{`${s.hour.slice(11, 16)} UTC — ${s.started} started, ${s.problems} with problems`}</title>
-              <rect x={x} y={H - h} width={bw - 4} height={h} rx={2} fill="#2b3563" />
+              <rect x={x} y={H - h} width={bw - 4} height={h} rx={2} fill="#2f6b4f" />
               <rect x={x} y={H - p} width={bw - 4} height={p} rx={2} fill="var(--warn)" />
               {i % 2 === 0 && (
                 <text x={x + (bw - 4) / 2} y={H + 14} fill="var(--faint)" fontSize="10" textAnchor="middle">
@@ -270,7 +273,7 @@ function HourChart({ series }: { series: CC["series"] }) {
       </svg>
       <div className="legend">
         <span>
-          <i style={{ background: "#2b3563" }} />
+          <i style={{ background: "#2f6b4f" }} />
           started
         </span>
         <span>

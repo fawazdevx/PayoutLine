@@ -29,8 +29,11 @@ const NAV: Array<[string, string]> = [
 
 const Logo = () => (
   <svg viewBox="0 0 32 32" aria-hidden>
-    <rect width="32" height="32" rx="7" fill="#151e36" />
-    <path d="M6 21h6l3-10 3 14 3-8h5" fill="none" stroke="#818CF8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    <rect width="32" height="32" rx="7" fill="#133c44" />
+    <path d="M5 16h22" stroke="#7cc49a" strokeWidth="2.2" strokeLinecap="round" />
+    <circle cx="9" cy="16" r="3" fill="#0a262b" stroke="#7cc49a" strokeWidth="2" />
+    <circle cx="16" cy="16" r="3" fill="#0a262b" stroke="#7cc49a" strokeWidth="2" />
+    <circle cx="23" cy="16" r="3.6" fill="#e8a33d" />
   </svg>
 );
 
